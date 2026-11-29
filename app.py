@@ -886,6 +886,7 @@ _COUNTRY_QUERY_NAMES = (
 _WORLD_NEWS_GENERIC_TERMS = {
     "real", "important", "different", "multiple", "many", "various", "least",
     "across", "continent", "continents", "around", "globally", "at",
+    "in", "of", "on", "to", "as", "by",
 }
 
 
