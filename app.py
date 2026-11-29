@@ -457,8 +457,8 @@ def _search_terms(query: str):
         "latest", "today", "current", "recent", "news", "search", "summarize",
         "summary", "results", "about", "program", "please", "find", "give",
         "me", "the", "and", "for", "with", "what", "are", "some", "important",
-        "updates", "update", "information", "tell", "three", "stories", "story",
-        "world", "global", "technology", "tech", "from", "country", "countries",
+        "updates", "update", "information", "development", "developments", "worldwide", "international", "tell", "three", "stories", "story",
+        "world", "global", "from", "country", "countries",
         "related", "articles", "article", "need", "want", "show", "get",
         "last", "days", "day", "past", "within", "over", "ago", "month",
         "months", "week", "weeks", "involving", "involve", "during", "between",
@@ -532,17 +532,19 @@ def _valid_search_item(item, query):
     terms = _search_terms(query)
     if not terms:
         return True
-    # For explicit country searches, the country name is the essential
-    # relevance signal. Long user prompts often add words like "verified",
-    # "headlines", "publisher", and "direct links"; requiring two such terms
-    # incorrectly discards valid country news. Still require the country itself
-    # to appear in title/snippet/domain to avoid unrelated articles.
-    country_targeted = any(
-        re.search(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])", query, re.I)
-        for name in _COUNTRY_QUERY_NAMES
-    )
-    required = 1 if country_targeted else min(2, len(terms))
-    return _search_match_score(item, query) >= required
+    # A country-targeted query must match the country, not merely one of
+    # the other prompt words. If the user also supplied a subject, require at
+    # least one subject term so country headlines cannot replace topic news.
+    country_target = next((
+        name for name in _COUNTRY_QUERY_NAMES
+        if re.search(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])", query, re.I)
+    ), None)
+    if country_target:
+        if _search_match_score(item, country_target) < 1:
+            return False
+        topic_terms = _world_news_topic_terms(query)
+        return not topic_terms or _search_match_score(item, " ".join(topic_terms)) >= 1
+    return _search_match_score(item, query) >= min(2, len(terms))
 
 def _parse_search_date(raw_value):
     """Parse common DDGS, GDELT, RSS and ISO publication timestamps as UTC."""
@@ -879,6 +881,27 @@ _COUNTRY_QUERY_NAMES = (
     "Singapore", "Malaysia", "Myanmar", "Cambodia", "Mongolia", "Afghanistan", "Qatar",
     "Kuwait", "Morocco", "Algeria", "Tunisia", "Ghana", "Tanzania", "Uganda",
 )
+
+
+_WORLD_NEWS_GENERIC_TERMS = {
+    "real", "important", "different", "multiple", "many", "various", "least",
+    "across", "continent", "continents", "around", "globally", "at",
+}
+
+
+def _world_news_topic_terms(query: str):
+    """Return subject terms while excluding country names and news-request framing."""
+    country_words = {
+        word.lower()
+        for name in _COUNTRY_QUERY_NAMES
+        for word in re.findall(r"[A-Za-z0-9]+", name)
+    }
+    return [
+        term for term in _search_terms(query)
+        if term not in country_words and term not in _WORLD_NEWS_GENERIC_TERMS
+    ]
+
+
 def _split_country_queries(query: str):
     found = []
     for name in _COUNTRY_QUERY_NAMES:
@@ -929,9 +952,13 @@ def run_web_search(query: str):
     if _is_broad_world_news_query(query):
         days = _requested_news_window_days(query)
 
+        topic_terms = _world_news_topic_terms(query)
+        topic = " ".join(topic_terms)
+
         def search_country(target):
             country, _continent, edition = target
-            country_query = f"{country} latest news last {days} days"
+            subject = f"{topic} " if topic else ""
+            country_query = f"{country} {subject}latest news last {days} days"
             return _run_web_search_single(country_query, rss_edition=edition)
 
         # Query countries independently. One result per successful country

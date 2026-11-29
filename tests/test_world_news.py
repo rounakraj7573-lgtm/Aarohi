@@ -77,3 +77,47 @@ def test_research_api_preserves_world_news_country_labels(monkeypatch):
     item = response.json()["results"][0]
     assert item["country_query"] == "Brazil"
     assert item["continent_query"] == "South America"
+
+
+def test_world_news_search_preserves_user_subject_in_each_country_query(monkeypatch):
+    observed = []
+
+    def fake_search(query, rss_edition=None):
+        observed.append(query)
+        return []
+
+    monkeypatch.setattr(aarohi, "_run_web_search_single", fake_search)
+    results = aarohi.run_web_search(
+        "Find the latest AI developments worldwide in the last 7 days"
+    )
+
+    assert results == []
+    assert len(observed) == len(aarohi._WORLD_NEWS_TARGETS)
+    assert all(" ai " in f" {query.lower()} " for query in observed)
+
+
+def test_country_news_requires_both_country_and_requested_subject():
+    off_topic = {
+        "title": "India announces a new transport policy",
+        "href": "https://publisher.example/india/transport-policy",
+        "body": "A national infrastructure update",
+    }
+    on_topic = {
+        "title": "India launches a new artificial intelligence research programme",
+        "href": "https://publisher.example/india/ai-research",
+        "body": "A new AI research initiative",
+    }
+
+    query = "India AI latest news last 7 days"
+    assert not aarohi._valid_search_item(off_topic, query)
+    assert aarohi._valid_search_item(on_topic, query)
+
+
+def test_technology_is_preserved_as_a_news_subject():
+    assert "technology" in aarohi._world_news_topic_terms(
+        "worldwide technology news"
+    )
+
+
+def test_general_world_news_does_not_gain_an_unrequested_subject():
+    assert aarohi._world_news_topic_terms(WORLD_NEWS_QUERY) == []
