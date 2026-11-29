@@ -897,6 +897,19 @@ _WORLD_NEWS_GENERIC_TERMS = {
     # valid country news that does not literally mention its continent.
     "asia", "europe", "africa", "north", "south", "america", "oceania",
     "antarctica", "middle", "east",
+    # Output-format and verification instructions are not article subject terms.
+    "cover", "every", "provide", "provided", "headline", "headlines",
+    "exact", "publication", "publisher", "publishers", "name", "short",
+    "factual", "summary", "summaries", "original", "url", "urls",
+    "include", "including", "search", "engine", "links", "link",
+    "homepage", "homepages", "generic", "page", "pages", "undated",
+    "future", "date", "dates", "fewer", "than", "valid", "found",
+    "explain", "why", "only", "verified", "verification", "article",
+    "articles", "result", "results", "country", "publisher", "within",
+    "published", "last", "days", "day", "week", "weeks", "please",
+    "give", "show", "want", "need", "must", "should", "short", "clear",
+    "factual", "different", "across", "asia", "europe", "africa",
+    "north", "south", "america", "oceania",
 }
 
 
