@@ -887,6 +887,11 @@ _WORLD_NEWS_GENERIC_TERMS = {
     "real", "important", "different", "multiple", "many", "various", "least",
     "across", "continent", "continents", "around", "globally", "at",
     "in", "of", "on", "to", "as", "by",
+    # Geographic coverage words describe the requested distribution, not the
+    # subject of each article. Keeping them as topic terms incorrectly rejects
+    # valid country news that does not literally mention its continent.
+    "asia", "europe", "africa", "north", "south", "america", "oceania",
+    "antarctica", "middle", "east",
 }
 
 
