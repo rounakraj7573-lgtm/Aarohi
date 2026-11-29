@@ -504,7 +504,7 @@ def _search_match_score(item, query):
     return matched
 
 
-def _valid_search_item(item, query):
+def _valid_search_item(item, query, trust_country_context=False):
     title = str(item.get("title") or "").strip()
     url = str(item.get("href") or item.get("url") or "").strip()
     if not title or not url.startswith(("https://", "http://")):
@@ -540,7 +540,12 @@ def _valid_search_item(item, query):
         if re.search(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])", query, re.I)
     ), None)
     if country_target:
-        if _search_match_score(item, country_target) < 1:
+        # In broad world-news mode, the query was deliberately issued to a
+        # country-specific regional edition. Requiring the country name to
+        # appear again in every headline/snippet/domain rejects legitimate
+        # local stories (many headlines omit the country entirely).
+        # Keep subject matching when the user supplied a specific topic.
+        if not trust_country_context and _search_match_score(item, country_target) < 1:
             return False
         topic_terms = _world_news_topic_terms(query)
         return not topic_terms or _search_match_score(item, " ".join(topic_terms)) >= 1
@@ -689,7 +694,7 @@ def _run_web_search_single(query: str, rss_edition=None):
                     continue
                 candidate["href"] = resolved_url
 
-            if not _valid_search_item(candidate, query):
+            if not _valid_search_item(candidate, query, trust_country_context=bool(rss_edition)):
                 stats["rejected"] += 1
                 continue
             candidate["href"] = str(candidate.get("href") or candidate.get("url") or "").strip()
