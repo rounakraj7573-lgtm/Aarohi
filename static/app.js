@@ -170,7 +170,7 @@ async function importAarohiBackup(file) {
   if (!parsed || parsed.app !== "Aarohi AI" || !Array.isArray(parsed.sessions)) throw new Error("This is not a valid Aarohi backup.");
   // Validate the entire workspace snapshot before writing anything. Older
   // version-1 backups simply restore an empty workspace.
-  const importedWorkspace = {};
+  const importedWorkspace = parsed.workspace === undefined ? readLocalWorkspace() : {};
   if (parsed.workspace !== undefined && (!parsed.workspace || typeof parsed.workspace !== "object" || Array.isArray(parsed.workspace))) {
     throw new Error("Backup workspace data is invalid.");
   }
