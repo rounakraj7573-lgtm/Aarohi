@@ -331,3 +331,12 @@ def test_backup_export_and_restore_include_workspace_with_limits():
     assert "WORKSPACE_MAX_TOTAL_BYTES" in frontend
     assert "localStorage.setItem(WORKSPACE_STORE_KEY, JSON.stringify(importedWorkspace))" in frontend
     assert "Workspace restore could not be verified." in frontend
+
+
+def test_mobile_viewport_supports_safe_areas_and_reduced_motion():
+    html = Path(aarohi.BASE_DIR, "static", "index.html").read_text(encoding="utf-8")
+    styles = Path(aarohi.BASE_DIR, "static", "styles.css").read_text(encoding="utf-8")
+    assert "viewport-fit=cover" in html
+    assert "100dvh" in styles
+    assert "env(safe-area-inset-bottom)" in styles
+    assert "prefers-reduced-motion: reduce" in styles
