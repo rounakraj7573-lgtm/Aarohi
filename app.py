@@ -927,9 +927,11 @@ def _world_news_topic_terms(query: str):
         r"give\s+me|provide|with)\b|[.!?]|$)",
         text, re.I,
     )
-    if not match:
-        return []
-    subject = match.group(1)
+    # Prefer an explicit "news about X" clause. For compact user prompts
+    # ("worldwide technology news", "latest AI developments worldwide") and
+    # internally generated country queries ("India AI latest news"), fall back
+    # to all meaningful terms after removing country names and request framing.
+    subject = match.group(1) if match else text
     country_words = {
         word.lower()
         for name in _COUNTRY_QUERY_NAMES
