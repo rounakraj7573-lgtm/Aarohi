@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-11-29  
-Code revision under audit: `d48d64c0963104e56c9c5e6dbfd633825af8cafc`
+Last audited: 2026-11-30  
+Code revision under audit: `12ed3f54099a819a7eb15a8c9ae6a32fea9879ba`
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -10,20 +10,20 @@ Status meanings:
 
 | Area | Status | Evidence and remaining work |
 |---|---|---|
-| Backend deployment | VERIFIED | Render reports code revision `d48d64c` live on 2026-11-29. Build and deploy succeeded; Uvicorn startup completed and Render recorded `HEAD /` 200 plus `GET /` 200. |
-| Frontend deployment | VERIFIED | Render reports static-site deploy for `d48d64c` live on 2026-11-29. Real browser and Android interaction testing is still outstanding. |
+| Backend deployment | VERIFIED | Render reports latest main revision `12ed3f5` live on 2026-11-30. Build and deploy succeeded; Uvicorn startup completed and Render recorded `HEAD /` 200 plus `GET /` 200. |
+| Frontend deployment | VERIFIED | Render reports static-site deploy for latest main revision `12ed3f5` live on 2026-11-30. Real browser and Android interaction testing is still outstanding. |
 | Backend health | PARTIAL | CI TestClient `/api/health` and homepage checks pass; Render's 2026-11-29 deployment probes returned root `HEAD /` and `GET /` 200. A direct public `/api/health` fetch was blocked by DNS/network access in this audit runtime, so the live health endpoint itself is not independently verified. |
 | Frontend/mobile UI | PARTIAL | Frontend JavaScript syntax check passes; responsive layout and mobile-menu source checks exist. No real Android/browser interaction session or accessibility audit yet. |
 | AI providers | PARTIAL | Provider allowlist/configuration checks and mocked provider chat tests pass. Live provider responses, current free quotas, and provider-specific failure/retry behavior are not verified. No paid calls were made. |
 | Chat | PARTIAL | Chat route and Aarohi identity behavior have mocked tests. A live model conversation has not been verified in this audit. |
-| Web research and recent news | PARTIAL | Broad world-news mode queries 12 named countries across six continent buckets using local Google News editions plus Bing RSS/DDGS, carries the user's explicit subject into each country query, and requires both country and topic matches when a topic is supplied. It returns at most one article per country and fewer than 10 if too few valid dated results are found. Four new regression tests cover subject preservation, off-topic rejection, technology topics, and generic-news framing. Live deployed results, publication dates, original publisher URLs, and real 8-country coverage remain unverified. |
+| Web research and recent news | PARTIAL | Broad world-news mode queries 12 named countries across six continent buckets using local Google News editions plus Bing RSS/DDGS, carries the user's explicit subject into each country query, and requires topic matches when a topic is supplied. A new regression investigation found that the detailed test prompt extracted the common conjunction `or` as its only topic, causing every regional query to require an unrelated `or` match. Added `or` to generic prompt terms and two regression tests: detailed formatting instructions add no subject, while an explicit AI subject is preserved. Targeted Python assertions pass. Live deployed article dates, publisher URLs, and 8-country coverage remain unverified. |
 | Website reader | PARTIAL | Direct HTML extraction and a separate search-snippet fallback are implemented; fallback output explicitly says it is snippets, not fetched page content. No new deployed live-page read was performed. |
 | Cloud Python sandbox | NOT TESTED | Tensorlake integration exists, but no actual safe deployed execution or verified zero-cost allowance has been established. Do not enable paid usage. |
 | Workspace files/downloads | PARTIAL | Browser files are localStorage-only; backend workspace files are temporary in-memory storage and are not durable cloud sync. Full save/read/list/delete/download round-trip remains unverified in a real browser. |
 | Chat export/import | PARTIAL | Browser-side HTML/JSON backup code exists; complete export-then-import round-trip has not been verified in a real browser. |
 | Access, CORS, rate limits, SSRF and security | PARTIAL | Access-code enforcement, CORS preflight, rate limits, filename validation, public-URL checks and redirect-hop validation have automated coverage. This is not a security certification; DNS rebinding and broader abuse cases still need review. |
-| Performance and error handling | PARTIAL | Timeouts, bounded concurrency, rate limits and error responses have source/tests. Recent-news requests now skip GDELT because its seen timestamp is not a verified publisher date and every such candidate was rejected as undated; this removes an unusable request per search. No load test, latency benchmark, or Android performance measurement yet. Render returned no /api/health request datapoints in this audit window. |
-| Continuous integration | VERIFIED | GitHub Actions [workflow #46222940778](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/46222940778) passed on `d48d64c`: backend compile, frontend JavaScript syntax check, and pytest all succeeded. Test output: **61 passed in 3.93s**. |
+| Performance and error handling | PARTIAL | Timeouts, bounded concurrency, rate limits and error responses have source/tests. Recent-news requests skip GDELT because its seen timestamp is not a verified publisher date. Render static-site build logs also show root-level backend dependencies (including LiteLLM and Tensorlake) being installed even though the frontend service has an empty build command and publishes `static`; this appears to be avoidable build work, but no Render service-setting change was made. No load test, latency benchmark, or Android performance measurement yet. |
+| Continuous integration | PARTIAL | Previous GitHub Actions run #46222940778 passed 61 tests on `d48d64c`. Two new regression tests were committed on `12ed3f5`; their targeted Python assertions pass, but the connected GitHub status endpoint returned no check statuses for the new commit, so the full latest pytest run is not claimed. |
 
 ## Current audit evidence (2026-11-29)
 
@@ -35,6 +35,18 @@ Status meanings:
 - A direct public fetch of backend `/api/health` and frontend root was attempted but blocked by DNS/network access in this audit runtime. The health TestClient test passes; no fresh external `/api/health` response is claimed.
 - No live world-news query or live AI-provider call was made because external HTTP access was unavailable and provider quotas/costs cannot be assumed. Global-news quality therefore remains PARTIAL.
 - No secrets or environment variables were changed, no paid dependency or API call was added, and the backend Render service remains on its Free plan.
+
+## Current audit evidence (2026-11-30)
+
+- Reproduced the exact detailed global-news prompt used in the previous test against the current topic extractor. Before the fix, the extracted subject list was exactly `["or"]` because the instruction phrase "undated articles, or future dates" left the conjunction `or` outside the generic-term set. The regional search therefore queried each country for an unrelated `or` topic and then rejected articles that did not contain it.
+- Added `or` to `_WORLD_NEWS_GENERIC_TERMS`. Added two regression tests to `tests/test_world_news.py`: the detailed formatting prompt must extract no subject, and the same prompt with "about AI" must preserve only `ai`.
+- Targeted Python assertions passed for both cases after the code change. The full GitHub Actions check status for the new commit was not exposed by the connected status endpoint; the previous 61-test run is retained as historical evidence only, not claimed for the new revision.
+- Code fix commit: `1f6ae6bdcaa63d81224d6dc624ddc10999fef741`. Regression test commit and current code/test revision: `12ed3f54099a819a7eb15a8c9ae6a32fea9879ba`.
+- Render backend and frontend both deployed revision `12ed3f5` successfully on 2026-11-30. Backend logs show application startup complete, Uvicorn listening on port 10000, Render's `HEAD /` returned 200, and Render's `GET /` returned 200. The frontend static-site deployment event also ended successfully.
+- Direct public fetches of `https://aarohi-rbub.onrender.com/api/health` and the frontend root failed DNS resolution from this audit runtime. The live `/api/health` endpoint is therefore not independently verified; only the backend TestClient health test and Render root probes are available.
+- Backend request logs contained no requests after the previous deployment during the inspected window, so no live news query or live provider call was observed. Actual article quality, dates, publisher names, original URLs, and 8-country coverage remain PARTIAL.
+- Frontend static-site build logs show Render installing the repository-root Python requirements (including LiteLLM and Tensorlake) even though the service publishes only `static` and has an empty build command. This is recorded as a likely build-time inefficiency; no service setting was changed because the available Render connector exposes no safe static-site update operation.
+- Backend service configuration still reports the Render Free plan. No secrets or environment variables were changed, no paid dependencies were added, and no paid API/sandbox call was made.
 
 ## Previous audit evidence (2026-11-28)
 
