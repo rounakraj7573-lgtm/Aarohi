@@ -914,14 +914,29 @@ _WORLD_NEWS_GENERIC_TERMS = {
 
 
 def _world_news_topic_terms(query: str):
-    """Return subject terms while excluding country names and news-request framing."""
+    """Extract only an explicitly stated news subject; output instructions are not topics."""
+    text = str(query or "").strip()
+    # A broad request for world news has no subject unless the user explicitly
+    # says "news about/on X". Do not turn formatting/verification instructions
+    # (publisher, exact date, URL, summary, etc.) into search keywords.
+    match = re.search(
+        r"\\b(?:news|articles?|headlines?|updates?)\\s+"
+        r"(?:about|on|regarding|related\\s+to)\\s+(.+?)"
+        r"(?=\\b(?:in\\s+the\\s+last|within\\s+the\\s+last|published|"
+        r"across|from\\s+different|for\\s+every|include|do\\s+not|"
+        r"give\\s+me|provide|with)\\b|[.!?]|$)",
+        text, re.I,
+    )
+    if not match:
+        return []
+    subject = match.group(1)
     country_words = {
         word.lower()
         for name in _COUNTRY_QUERY_NAMES
         for word in re.findall(r"[A-Za-z0-9]+", name)
     }
     return [
-        term for term in _search_terms(query)
+        term for term in _search_terms(subject)
         if term not in country_words and term not in _WORLD_NEWS_GENERIC_TERMS
     ]
 
@@ -1188,6 +1203,11 @@ async def run_agent(payload: AgentRequest, request: Request):
     # General-purpose research intent: this applies to any subject, not a
     # single organization, science topic, or news category.
     needs_search = _explicit_search_intent(task)
+    print(
+        "Aarohi agent routing: search_intent=" + str(needs_search) +
+        "; broad_world_news=" + str(_is_broad_world_news_query(task)) +
+        "; task_chars=" + str(len(task))
+    )
     if needs_search:
         try:
             found = await asyncio.wait_for(asyncio.to_thread(run_web_search, task), timeout=30)
@@ -1199,6 +1219,7 @@ async def run_agent(payload: AgentRequest, request: Request):
                  "continent_query": x.get("continent_query")}
                 for x in found[:10] if str(x.get("href") or x.get("url") or "").startswith(("https://", "http://"))
             ]
+            print("Aarohi agent search handoff: raw_results=" + str(len(found)) + "; usable_results=" + str(len(cleaned)))
             tool_results.append({"tool": "web_search", "results": cleaned} if cleaned else {"tool": "web_search", "error": "No useful search results were returned."})
         except Exception as exc:
             print("Aarohi agent search error: " + type(exc).__name__ + "\\n" + __import__("traceback").format_exc())
