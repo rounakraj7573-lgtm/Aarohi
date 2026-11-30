@@ -369,7 +369,7 @@ function extractPython(message) {
 }
 function handleLocalCommand(message) {
   const text = message.trim();
-  let match = text.match(/^(?:please\s+)?remember(?:\s+that)?\s+(.+)$/i);
+  let match = text.match(/^(?:please\s+)?remember(?:\s+(?:that|this preference(?:\s+for\s+this\s+test)?))?\s*:?\s+(.+)$/i);
   if (match) {
     const value = match[1].trim().slice(0, 4000);
     if (!value || /password|passcode|api[ _-]?key|secret|token/i.test(value)) {
@@ -427,9 +427,13 @@ function handleLocalCommand(message) {
     input.focus();
     return "The sidebar is open and the message box is focused. On mobile, use ☰ to open the sidebar; use Search chats to filter history, × beside a chat to delete it, and the bottom message box to send a message.";
   }
-  if (/^(?:export|download) (?:my )?(?:aarohi )?backup\.?$/i.test(text)) {
+  if (/^(?:(?:please\s+)?(?:create|make|generate)\s+(?:an?\s+)?(?:exportable\s+)?|(?:export|download)\s+(?:my\s+)?)(?:aarohi\s+)?backup\b/i.test(text)) {
     exportAarohiBackup();
-    return "Your Aarohi backup export has started. Check your device's Downloads.";
+    return "Your Aarohi backup export has started. It contains saved memory and chat history. To restore it later, open Aarohi and choose Import backup, then select aarohi-backup.html from Downloads.";
+  }
+  if (/^(?:please\s+)?(?:save|store)\s+this\s+conversation\s+(?:in|to)\s+(?:my\s+)?chat history\.?$/i.test(text)) {
+    saveSessions();
+    return "Chat history is automatically saved in this browser. It is device-local, not cloud-synced. Export a backup before changing devices.";
   }
   if (/^(?:import|restore) (?:my )?(?:aarohi )?backup\.?$/i.test(text)) {
     document.querySelector("#backup-file")?.click();
