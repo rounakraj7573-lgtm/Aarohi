@@ -289,3 +289,34 @@ def test_chat_falls_back_to_next_configured_free_provider(monkeypatch):
     assert response.json()["provider_used"] == "groq"
     assert response.json()["fallback_used"] is True
     assert attempts == ["gemini/gemini-test-model", "groq/llama-test-model"]
+
+
+def test_agent_falls_back_to_next_configured_free_provider(monkeypatch):
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.setenv("ALLOWED_PROVIDERS", "gemini,groq")
+    monkeypatch.setenv("GEMINI_API_KEY", "unit-test-gemini-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-test-model")
+    monkeypatch.setenv("GROQ_API_KEY", "unit-test-groq-key")
+    monkeypatch.setenv("GROQ_MODEL", "llama-test-model")
+    attempts = []
+
+    async def fake_completion(**kwargs):
+        attempts.append(kwargs["model"])
+        if kwargs["model"].startswith("gemini/"):
+            raise RuntimeError("simulated selected-provider outage")
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="Agent fallback response."))]
+        )
+
+    monkeypatch.setattr(aarohi.litellm, "acompletion", fake_completion)
+    response = client.post(
+        "/api/agent",
+        headers=access_headers(),
+        json={"provider": "gemini", "task": "Say hello"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["reply"] == "Agent fallback response."
+    assert response.json()["provider_used"] == "groq"
+    assert response.json()["fallback_used"] is True
+    assert attempts == ["gemini/gemini-test-model", "groq/llama-test-model"]
