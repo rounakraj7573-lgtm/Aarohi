@@ -254,3 +254,38 @@ def test_frontend_chat_backup_is_device_local_and_not_claimed_as_cloud_sync():
     assert 'localStorage.getItem(CHAT_STORE_KEY)' in frontend
     assert 'localStorage.setItem(CHAT_STORE_KEY' in frontend
     assert 'localStorage.getItem("aarohi_saved_memory")' in frontend
+
+
+def test_chat_falls_back_to_next_configured_free_provider(monkeypatch):
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.setenv("ALLOWED_PROVIDERS", "gemini,groq")
+    monkeypatch.setenv("GEMINI_API_KEY", "unit-test-gemini-key")
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-test-model")
+    monkeypatch.setenv("GROQ_API_KEY", "unit-test-groq-key")
+    monkeypatch.setenv("GROQ_MODEL", "llama-test-model")
+    attempts = []
+
+    async def fake_completion(**kwargs):
+        attempts.append(kwargs["model"])
+        if kwargs["model"].startswith("gemini/"):
+            raise RuntimeError("simulated selected-provider outage")
+        return SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content="Fallback response."))]
+        )
+
+    monkeypatch.setattr(aarohi.litellm, "acompletion", fake_completion)
+    response = client.post(
+        "/api/chat",
+        headers=access_headers(),
+        json={
+            "provider": "gemini",
+            "messages": [{"role": "user", "content": "Hello"}],
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["reply"] == "Fallback response."
+    assert response.json()["provider"] == "groq"
+    assert response.json()["provider_used"] == "groq"
+    assert response.json()["fallback_used"] is True
+    assert attempts == ["gemini/gemini-test-model", "groq/llama-test-model"]
