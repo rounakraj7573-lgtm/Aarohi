@@ -909,7 +909,7 @@ _WORLD_NEWS_GENERIC_TERMS = {
     "published", "last", "days", "day", "week", "weeks", "please",
     "give", "show", "want", "need", "must", "should", "short", "clear",
     "factual", "different", "across", "asia", "europe", "africa",
-    "north", "south", "america", "oceania", "do", "not", "if",
+    "north", "south", "america", "oceania", "do", "not", "if", "or",
 }
 
 
