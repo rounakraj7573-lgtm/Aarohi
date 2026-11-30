@@ -325,7 +325,7 @@ def test_agent_falls_back_to_next_configured_free_provider(monkeypatch):
 def test_backup_export_and_restore_include_workspace_with_limits():
     frontend = Path(aarohi.BASE_DIR, "static", "app.js").read_text(encoding="utf-8")
     assert "workspace: readLocalWorkspace()" in frontend
-    assert "const importedWorkspace = {}" in frontend
+    assert "const importedWorkspace = parsed.workspace === undefined ? readLocalWorkspace() : {}" in frontend
     assert "WORKSPACE_MAX_FILES" in frontend
     assert "WORKSPACE_MAX_FILE_BYTES" in frontend
     assert "WORKSPACE_MAX_TOTAL_BYTES" in frontend
