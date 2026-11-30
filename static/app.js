@@ -131,7 +131,7 @@ function saveSessions() {
   try { localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(sessions.slice(0, 30))); } catch {}
 }
 function exportAarohiBackup() {
-  const payload = { app: "Aarohi AI", version: 1, exportedAt: new Date().toISOString(), memory: savedMemory, sessions };
+  const payload = { app: "Aarohi AI", version: 2, exportedAt: new Date().toISOString(), memory: savedMemory, sessions, workspace: readLocalWorkspace() };
   const escapeHtml = value => String(value ?? "").replace(/[&<>\"\']/g, char => { if (char === "&") return "&amp;"; if (char === "<") return "&lt;"; if (char === ">") return "&gt;"; if (char === "\"") return "&quot;"; return "&#39;"; });
   const readableChats = sessions.map(session => {
     const messages = (Array.isArray(session.messages) ? session.messages : []).map(message =>
@@ -168,6 +168,21 @@ async function importAarohiBackup(file) {
     parsed = JSON.parse(embedded.textContent || "{}");
   }
   if (!parsed || parsed.app !== "Aarohi AI" || !Array.isArray(parsed.sessions)) throw new Error("This is not a valid Aarohi backup.");
+  // Validate the entire workspace snapshot before writing anything. Older
+  // version-1 backups simply restore an empty workspace.
+  const importedWorkspace = {};
+  if (parsed.workspace !== undefined && (!parsed.workspace || typeof parsed.workspace !== "object" || Array.isArray(parsed.workspace))) {
+    throw new Error("Backup workspace data is invalid.");
+  }
+  for (const [rawName, rawContent] of Object.entries(parsed.workspace || {})) {
+    const name = validateLocalFilename(rawName);
+    if (typeof rawContent !== "string") throw new Error("Backup contains invalid workspace file content.");
+    if (workspaceBytes(rawContent) > WORKSPACE_MAX_FILE_BYTES) throw new Error("Backup contains a file larger than 16 KB.");
+    importedWorkspace[name] = rawContent;
+    if (Object.keys(importedWorkspace).length > WORKSPACE_MAX_FILES) throw new Error("Backup contains more than 10 workspace files.");
+    const totalBytes = Object.values(importedWorkspace).reduce((sum, value) => sum + workspaceBytes(value), 0);
+    if (totalBytes > WORKSPACE_MAX_TOTAL_BYTES) throw new Error("Backup workspace exceeds the 64 KB limit.");
+  }
   const imported = parsed.sessions.filter(item => item && typeof item.id === "string" && Array.isArray(item.messages))
     .slice(0, 30).map(item => ({
       id: item.id.slice(0, 100),
@@ -186,6 +201,15 @@ async function importAarohiBackup(file) {
     refreshMemoryStatus();
   }
   saveSessions();
+  try {
+    localStorage.setItem(WORKSPACE_STORE_KEY, JSON.stringify(importedWorkspace));
+    const restoredWorkspace = readLocalWorkspace();
+    if (JSON.stringify(restoredWorkspace) !== JSON.stringify(importedWorkspace)) {
+      throw new Error("Workspace restore could not be verified.");
+    }
+  } catch (error) {
+    throw new Error(error.message || "Workspace restore failed. Check browser storage.");
+  }
   activeSessionId = sessions[0]?.id || "";
   if (activeSessionId) openSession(activeSessionId); else newChat();
   renderChatList();
@@ -429,7 +453,7 @@ function handleLocalCommand(message) {
   }
   if (/^(?:(?:please\s+)?(?:create|make|generate)\s+(?:an?\s+)?(?:exportable\s+)?|(?:export|download)\s+(?:my\s+)?)(?:aarohi\s+)?backup\b/i.test(text)) {
     exportAarohiBackup();
-    return "Your Aarohi backup export has started. It contains saved memory and chat history. To restore it later, open Aarohi and choose Import backup, then select aarohi-backup.html from Downloads.";
+    return "Your Aarohi backup export has started. It contains saved memory, chat history and workspace files. To restore it later, open Aarohi and choose Import backup, then select aarohi-backup.html from Downloads.";
   }
   if (/^(?:please\s+)?(?:save|store)\s+this\s+conversation\s+(?:in|to)\s+(?:my\s+)?chat history\.?$/i.test(text)) {
     saveSessions();
@@ -437,7 +461,7 @@ function handleLocalCommand(message) {
   }
   if (/^(?:import|restore) (?:my )?(?:aarohi )?backup\.?$/i.test(text)) {
     document.querySelector("#backup-file")?.click();
-    return "Choose your Aarohi backup JSON file to restore it.";
+    return "Choose your Aarohi backup HTML or JSON file to restore chats, memory and workspace files.";
   }
   return null;
 }
