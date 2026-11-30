@@ -1414,16 +1414,16 @@ async def chat(payload: ChatRequest, request: Request):
     check_rate_limit(request.client.host if request.client else "unknown")
     if payload.provider not in allowed_provider_ids():
         raise HTTPException(status_code=403, detail="This provider is disabled in Aarohi's zero-cost beta.")
-    config = PROVIDERS.get(payload.provider)
-    if not config:
+    if payload.provider not in PROVIDERS:
         raise HTTPException(status_code=400, detail="Unknown AI provider.")
-    api_key = os.getenv(config["key_env"], "").strip()
-    model_name = os.getenv(config["model_env"], "").strip()
-    if not api_key or not model_name:
-        raise HTTPException(status_code=503, detail=f"{config['label']} is not configured on the server yet.")
-    api_base = os.getenv(config.get("base_env", ""), "").strip() if config.get("base_env") else None
-    if config.get("base_env") and not (api_base or "").startswith("https://"):
-        raise HTTPException(status_code=503, detail="Custom API base must be a valid HTTPS URL.")
+    configured = {item["id"]: item for item in configured_providers()}
+    provider_order = [payload.provider] + [
+        item["id"] for item in configured_providers()
+        if item["id"] != payload.provider
+    ]
+    provider_order = [provider_id for provider_id in provider_order if provider_id in configured]
+    if not provider_order:
+        raise HTTPException(status_code=503, detail="No allowed AI provider is configured.")
     # Give every provider the same Aarohi identity and response style.
     messages = [{
         "role": "system",
@@ -1436,21 +1436,42 @@ async def chat(payload: ChatRequest, request: Request):
             "Be helpful, clear, friendly, and normally answer in the user's language." + ("\n\nUser-approved saved memory (use only when relevant):\n" + payload.memory if payload.memory.strip() else "")
         )
     }] + [{"role": m.role, "content": m.content} for m in payload.messages if m.role != "system"]
-    try:
-        async with _ai_slots:
-            result = await litellm.acompletion(
-                model=normalized_model(config, model_name),
-                messages=messages,
-                api_key=api_key,
-                **({"api_base": api_base} if api_base else {}),
-                temperature=0.4,
-                timeout=30,
-            )
-        answer = result.choices[0].message.content
-        if not isinstance(answer, str) or not answer.strip():
-            raise HTTPException(status_code=502, detail="The selected model returned an empty response.")
-        return {"reply": answer.strip(), "provider": payload.provider, "model": model_name}
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=502, detail="The selected AI provider failed. Check its model ID, key, quota, and server logs.")
+    provider_errors = []
+    for provider_id in provider_order:
+        config = PROVIDERS[provider_id]
+        api_key = os.getenv(config["key_env"], "").strip()
+        model_name = os.getenv(config["model_env"], "").strip()
+        api_base = os.getenv(config.get("base_env", ""), "").strip() if config.get("base_env") else None
+        if config.get("base_env") and not (api_base or "").startswith("https://"):
+            provider_errors.append(provider_id + ":InvalidAPIBase")
+            continue
+        try:
+            async with _ai_slots:
+                result = await litellm.acompletion(
+                    model=normalized_model(config, model_name),
+                    messages=messages,
+                    api_key=api_key,
+                    **({"api_base": api_base} if api_base else {}),
+                    temperature=0.4,
+                    timeout=30,
+                )
+            answer = result.choices[0].message.content
+            if not isinstance(answer, str) or not answer.strip():
+                raise ValueError("Provider returned an empty response.")
+            fallback_used = provider_id != payload.provider
+            if fallback_used:
+                print("Aarohi chat provider fallback: selected=" + payload.provider + "; used=" + provider_id)
+            return {
+                "reply": answer.strip(),
+                "provider": provider_id,
+                "model": model_name,
+                "provider_used": provider_id,
+                "fallback_used": fallback_used,
+            }
+        except Exception as exc:
+            provider_errors.append(provider_id + ":" + type(exc).__name__)
+            print("Aarohi chat provider attempt failed: provider=" + provider_id + "; error=" + type(exc).__name__)
+    raise HTTPException(
+        status_code=502,
+        detail="All configured free AI providers failed for this chat. Attempted: " + ", ".join(provider_errors),
+    )
