@@ -121,3 +121,26 @@ def test_technology_is_preserved_as_a_news_subject():
 
 def test_general_world_news_does_not_gain_an_unrequested_subject():
     assert aarohi._world_news_topic_terms(WORLD_NEWS_QUERY) == []
+
+
+DETAILED_WORLD_NEWS_PROMPT = (
+    "Find 10 important and verified world news articles published within the last 7 days. "
+    "Cover different countries across Asia, Europe, Africa, North America, South America and Oceania. "
+    "For every article provide the country, headline, exact publication date, publisher name, "
+    "a short factual summary, and the original article URL. Do not include search-engine links, "
+    "homepages, generic information pages, undated articles, or future dates. "
+    "If fewer than 10 valid articles are found, show only the verified results and explain why."
+)
+
+
+def test_detailed_output_instructions_do_not_become_a_news_topic():
+    # Regression: the word "or" was the only extracted topic from this prompt,
+    # causing every country search to require an unrelated "or" match.
+    assert aarohi._world_news_topic_terms(DETAILED_WORLD_NEWS_PROMPT) == []
+
+
+def test_requested_ai_topic_survives_detailed_output_instructions():
+    prompt = DETAILED_WORLD_NEWS_PROMPT.replace(
+        "world news articles", "world news articles about AI"
+    )
+    assert aarohi._world_news_topic_terms(prompt) == ["ai"]
