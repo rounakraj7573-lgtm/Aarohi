@@ -920,11 +920,11 @@ def _world_news_topic_terms(query: str):
     # says "news about/on X". Do not turn formatting/verification instructions
     # (publisher, exact date, URL, summary, etc.) into search keywords.
     match = re.search(
-        r"\\b(?:news|articles?|headlines?|updates?)\\s+"
-        r"(?:about|on|regarding|related\\s+to)\\s+(.+?)"
-        r"(?=\\b(?:in\\s+the\\s+last|within\\s+the\\s+last|published|"
-        r"across|from\\s+different|for\\s+every|include|do\\s+not|"
-        r"give\\s+me|provide|with)\\b|[.!?]|$)",
+        r"\b(?:news|articles?|headlines?|updates?)\s+"
+        r"(?:about|on|regarding|related\s+to)\s+(.+?)"
+        r"(?=\b(?:in\s+the\s+last|within\s+the\s+last|published|"
+        r"across|from\s+different|for\s+every|include|do\s+not|"
+        r"give\s+me|provide|with)\b|[.!?]|$)",
         text, re.I,
     )
     if not match:
