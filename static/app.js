@@ -46,15 +46,17 @@ function workspaceBytes(value) {
 }
 function parseWorkspaceCommand(message) {
   const m = message.trim();
-  if (/^(list|show|display)\s+(my\s+)?files?\s*[.!]?$/i.test(m)) return { method: "GET", path: "/api/workspace/files" };
-  let x = m.match(/^read\s+file\s+(.+?)\s*[.!]?$/i);
+  if (/^(?:list|show|display)\s+(?:(?:all|my)\s+)?(?:files?|workspace files?|all files saved in (?:my )?(?:Aarohi )?workspace)\s*[.!]?$/i.test(m)) return { method: "GET", path: "/api/workspace/files" };
+  let x = m.match(/^read\s+(?:the\s+complete\s+contents\s+of|contents\s+of|file)\s+(.+?)(?:\s+from\s+my\s+workspace)?\s*[.!]?$/i);
   if (x) return { method: "READ", name: x[1].trim() };
-  x = m.match(/^download\s+file\s+(.+?)\s*[.!]?$/i);
+  x = m.match(/^download\s+(?:file\s+)?(.+?)(?:\s+as\s+(?:a\s+)?(?:text|txt)\s+file)?\s*[.!]?$/i);
   if (x) return { method: "DOWNLOAD", name: x[1].trim() };
-  x = m.match(/^delete\s+file\s+(.+?)\s*[.!]?$/i);
+  x = m.match(/^delete\s+(?:file\s+)?(.+?)(?:\s+from\s+my\s+workspace)?\s*[.!]?$/i);
   if (x) return { method: "DELETE", name: x[1].trim() };
   x = m.match(/^(create|creat|save|write)\s+(?:a\s+)?file\s+([^:]+):\s*([\s\S]*)$/i);
   if (x) return { method: "PUT", body: { name: x[2].trim(), content: x[3] } };
+  x = m.match(/^(?:create|creat|make)\s+(?:a\s+)?file\s+named\s+(.+?)\s+with\s+(?:this\s+exact\s+)?content:\s*([\s\S]*)$/i);
+  if (x) return { method: "PUT", body: { name: x[1].trim(), content: x[2] } };
   x = m.match(/^(?:create|creat|make)\s+(?:a\s+)?file\s+named\s+(.+?)\s+with\s+content\s+([\s\S]*)$/i);
   if (x) return { method: "PUT", body: { name: x[1].trim(), content: x[2] } };
   // Natural-language forms, including the common typo "creat".
