@@ -496,6 +496,11 @@ async function sendMessage(text) {
     } else if (route === "agent") {
       const data = await postJson("/api/agent", { task: message, provider: providerSelect.value, memory: savedMemory });
       reply = String(data.reply || "").trim();
+      if (data.provider_used) {
+        reply += data.fallback_used
+          ? "\n\nAI provider fallback used: " + data.provider_used
+          : "\n\nAI provider: " + data.provider_used;
+      }
       if (Array.isArray(data.tools_used) && data.tools_used.length) reply += "\n\nTools used: " + data.tools_used.join(", ");
     } else if (route === "code") {
       const code = extractPython(message);
