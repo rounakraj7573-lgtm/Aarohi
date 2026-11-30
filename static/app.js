@@ -512,8 +512,8 @@ async function sendMessage(text) {
       reply = String(data.reply || "").trim();
       if (data.provider_used) {
         reply += data.fallback_used
-          ? "\\n\\nAI provider fallback used: " + data.provider_used
-          : "\\n\\nAI provider: " + data.provider_used;
+          ? "\n\nAI provider fallback used: " + data.provider_used
+          : "\n\nAI provider: " + data.provider_used;
       }
     }
     const finalReply = reply || "No result returned. Please try again.";
