@@ -437,3 +437,11 @@ def test_cloud_profile_requires_access_and_database(monkeypatch):
     unavailable = client.get("/api/profile", headers=access_headers())
     assert denied.status_code == 401
     assert unavailable.status_code == 503
+
+
+def test_frontend_routes_only_explicit_research_requests_to_agent():
+    frontend = Path(aarohi.BASE_DIR, "static", "app.js").read_text(encoding="utf-8")
+    route = frontend.split("function chooseRoute(message)", 1)[1].split("async function postJson", 1)[0]
+    assert "find\\\\s+(information|info|details|facts|sources?)" in route
+    assert "look\\\\s*up" in route
+    assert "|find|information|info|summari[sz]e|NASA|Artemis" not in route
