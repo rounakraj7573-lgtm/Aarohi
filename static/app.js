@@ -239,7 +239,7 @@ async function loadCloudProfile() {
       if (!previous || Number(session.updatedAt || 0) >= Number(previous.updatedAt || 0)) merged.set(session.id, session);
     });
     sessions = [...merged.values()].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0)).slice(0, 30);
-    if (typeof cloud.memory === "string" && cloud.memory) savedMemory = cloud.memory.slice(0, 4000);
+    if (!savedMemory && typeof cloud.memory === "string" && cloud.memory) savedMemory = cloud.memory.slice(0, 4000);
     localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(sessions));
     if (savedMemory) localStorage.setItem("aarohi_saved_memory", savedMemory);
     cloudProfileEnabled = true;
