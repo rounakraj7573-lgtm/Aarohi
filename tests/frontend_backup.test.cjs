@@ -34,6 +34,10 @@ function createHarness(options = {}) {
   const sandbox = {
     localStorage,
     CHAT_STORE_KEY: "aarohi_chat_sessions_v1",
+    WORKSPACE_STORE_KEY: "aarohi_workspace_files_v1",
+    WORKSPACE_MAX_FILES: 10,
+    WORKSPACE_MAX_FILE_BYTES: 16_384,
+    WORKSPACE_MAX_TOTAL_BYTES: 65_536,
     TextEncoder,
     Blob,
     URL: {
