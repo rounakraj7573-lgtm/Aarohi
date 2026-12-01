@@ -101,6 +101,16 @@ async function runWorkspaceCommand(command) {
       if (!response.ok) throw new Error(data.detail || "Cloud workspace request failed.");
       return data;
     };
+    // Migrate browser-local files into an empty cloud workspace, and add only
+    // missing names when cloud files already exist. Never overwrite cloud content.
+    const cloudIndex = await cloudRequest("GET", "/api/workspace/files");
+    const cloudNames = new Set((cloudIndex.files || []).map(file => file.name));
+    for (const [localName, localContent] of Object.entries(readLocalWorkspace())) {
+      if (!cloudNames.has(localName)) {
+        await cloudRequest("PUT", "/api/workspace/files", { name: localName, content: localContent });
+        cloudNames.add(localName);
+      }
+    }
     if (command.method === "GET") {
       const data = await cloudRequest("GET", "/api/workspace/files");
       return data.files?.length
