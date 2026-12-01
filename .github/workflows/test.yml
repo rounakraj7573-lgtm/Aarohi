@@ -22,5 +22,7 @@ jobs:
         run: python -m py_compile app.py
       - name: Check frontend JavaScript syntax
         run: node --check static/app.js
-      - name: Run tests
+      - name: Run frontend behavior tests
+        run: node --test tests/frontend_backup.test.cjs
+      - name: Run backend tests
         run: pytest -q
