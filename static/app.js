@@ -192,23 +192,52 @@ async function importAarohiBackup(file) {
       messages: item.messages.filter(m => m && ["user","assistant"].includes(m.role) && typeof m.content === "string")
         .slice(-200).map(m => ({ role: m.role, content: m.content.slice(0, 12000), isError: Boolean(m.isError) }))
     }));
-  sessions = [...imported, ...sessions].filter((item, index, all) => all.findIndex(other => other.id === item.id) === index)
+  const nextSessions = [...imported, ...sessions].filter((item, index, all) => all.findIndex(other => other.id === item.id) === index)
     .sort((a,b) => b.updatedAt - a.updatedAt).slice(0, 30);
-  if (typeof parsed.memory === "string") {
-    savedMemory = parsed.memory.slice(0, 4000);
-    if (savedMemory) localStorage.setItem("aarohi_saved_memory", savedMemory);
-    else localStorage.removeItem("aarohi_saved_memory");
-    refreshMemoryStatus();
-  }
-  saveSessions();
+  const hasImportedMemory = typeof parsed.memory === "string";
+  const nextMemory = hasImportedMemory ? parsed.memory.slice(0, 4000) : savedMemory;
+  const previousStorage = {
+    chats: localStorage.getItem(CHAT_STORE_KEY),
+    memory: localStorage.getItem("aarohi_saved_memory"),
+    workspace: localStorage.getItem(WORKSPACE_STORE_KEY)
+  };
   try {
+    // Persist and verify every backup section before changing the in-memory UI state.
+    // If one storage write fails (for example, the browser quota is full), restore
+    // the previous values so a failed import cannot leave a half-restored backup.
     localStorage.setItem(WORKSPACE_STORE_KEY, JSON.stringify(importedWorkspace));
-    const restoredWorkspace = readLocalWorkspace();
-    if (JSON.stringify(restoredWorkspace) !== JSON.stringify(importedWorkspace)) {
+    if (JSON.stringify(readLocalWorkspace()) !== JSON.stringify(importedWorkspace)) {
       throw new Error("Workspace restore could not be verified.");
     }
+    const serializedSessions = JSON.stringify(nextSessions);
+    localStorage.setItem(CHAT_STORE_KEY, serializedSessions);
+    if (localStorage.getItem(CHAT_STORE_KEY) !== serializedSessions) {
+      throw new Error("Chat history restore could not be verified.");
+    }
+    if (hasImportedMemory) {
+      if (nextMemory) localStorage.setItem("aarohi_saved_memory", nextMemory);
+      else localStorage.removeItem("aarohi_saved_memory");
+      if (localStorage.getItem("aarohi_saved_memory") !== (nextMemory || null)) {
+        throw new Error("Saved memory restore could not be verified.");
+      }
+    }
   } catch (error) {
-    throw new Error(error.message || "Workspace restore failed. Check browser storage.");
+    for (const [key, previous] of [
+      [WORKSPACE_STORE_KEY, previousStorage.workspace],
+      [CHAT_STORE_KEY, previousStorage.chats],
+      ["aarohi_saved_memory", previousStorage.memory]
+    ]) {
+      try {
+        if (previous === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, previous);
+      } catch {}
+    }
+    throw new Error(error.message || "Backup restore failed. Check browser storage.");
+  }
+  sessions = nextSessions;
+  if (hasImportedMemory) {
+    savedMemory = nextMemory;
+    refreshMemoryStatus();
   }
   activeSessionId = sessions[0]?.id || "";
   if (activeSessionId) openSession(activeSessionId); else newChat();
