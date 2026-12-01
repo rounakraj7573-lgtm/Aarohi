@@ -144,3 +144,19 @@ def test_requested_ai_topic_survives_detailed_output_instructions():
         "world news articles", "world news articles about AI"
     )
     assert aarohi._world_news_topic_terms(prompt) == ["ai"]
+
+
+def test_world_news_targets_are_balanced_across_all_six_continents():
+    by_continent = {}
+    for country, continent, edition in aarohi._WORLD_NEWS_TARGETS:
+        by_continent.setdefault(continent, []).append((country, edition))
+
+    assert set(by_continent) == {
+        "Asia", "Europe", "Africa", "North America", "South America", "Oceania"
+    }
+    assert all(len(countries) >= 2 for countries in by_continent.values())
+    assert all(
+        edition.get("gl") and edition.get("ceid") and edition.get("hl")
+        for countries in by_continent.values()
+        for _, edition in countries
+    )
