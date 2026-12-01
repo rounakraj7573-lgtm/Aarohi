@@ -72,14 +72,106 @@ MAX_WORKSPACE_FILES = 10
 MAX_WORKSPACE_FILE_BYTES = 16_384
 MAX_WORKSPACE_TOTAL_BYTES = 65_536
 
+def _workspace_database_url() -> str:
+    return os.getenv("DATABASE_URL", "").strip()
+
+
+def _workspace_db_connect():
+    url = _workspace_database_url()
+    if not url:
+        return None
+    try:
+        import psycopg
+        return psycopg.connect(url, connect_timeout=5)
+    except Exception as exc:
+        print("Aarohi workspace database connection failed: " + type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Cloud workspace storage is configured but the database is unavailable. No local fallback was used, to avoid split or lost files.")
+
+
+def _workspace_db_prepare(connection) -> None:
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS aarohi_workspace_files (
+            workspace_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            content TEXT NOT NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (workspace_id, name)
+        )"""
+    )
+
+
+def _workspace_db_load(workspace_id: str) -> dict:
+    try:
+        with _workspace_db_connect() as connection:
+            _workspace_db_prepare(connection)
+            rows = connection.execute(
+                "SELECT name, content FROM aarohi_workspace_files WHERE workspace_id = %s ORDER BY name",
+                (workspace_id,),
+            ).fetchall()
+        return {name: content for name, content in rows}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print("Aarohi workspace database read failed: " + type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Cloud workspace files could not be read. Please retry; existing files were not changed.")
+
+
+def _workspace_db_save(workspace_id: str, name: str, content: str) -> int:
+    try:
+        with _workspace_db_connect() as connection:
+            _workspace_db_prepare(connection)
+            rows = connection.execute(
+                "SELECT name, octet_length(content) FROM aarohi_workspace_files WHERE workspace_id = %s",
+                (workspace_id,),
+            ).fetchall()
+            existing = {item_name: int(size) for item_name, size in rows}
+            if name not in existing and len(existing) >= MAX_WORKSPACE_FILES:
+                raise HTTPException(status_code=413, detail="Workspace file limit reached (10 files).")
+            size = len(content.encode("utf-8"))
+            if size > MAX_WORKSPACE_FILE_BYTES:
+                raise HTTPException(status_code=413, detail="Workspace file size limit reached (16 KB).")
+            if sum(existing.values()) - existing.get(name, 0) + size > MAX_WORKSPACE_TOTAL_BYTES:
+                raise HTTPException(status_code=413, detail="Workspace storage limit reached (64 KB).")
+            connection.execute(
+                """INSERT INTO aarohi_workspace_files (workspace_id, name, content, updated_at)
+                   VALUES (%s, %s, %s, NOW())
+                   ON CONFLICT (workspace_id, name)
+                   DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()""",
+                (workspace_id, name, content),
+            )
+        return size
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print("Aarohi workspace database write failed: " + type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Cloud workspace save failed. Your existing files were not changed.")
+
+
+def _workspace_db_delete(workspace_id: str, name: str) -> bool:
+    try:
+        with _workspace_db_connect() as connection:
+            _workspace_db_prepare(connection)
+            result = connection.execute(
+                "DELETE FROM aarohi_workspace_files WHERE workspace_id = %s AND name = %s",
+                (workspace_id, name),
+            )
+            return result.rowcount > 0
+    except Exception as exc:
+        print("Aarohi workspace database delete failed: " + type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Cloud workspace delete failed. Please retry.")
+
+
 def workspace_key(request: Request) -> str:
     workspace_id = request.headers.get("X-Aarohi-Workspace-ID", "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", workspace_id):
         raise HTTPException(status_code=400, detail="A valid browser workspace ID is required.")
+    if _workspace_database_url():
+        # The unguessable browser workspace ID is the stable cloud namespace,
+        # so the same backup-restored ID can access files from another device.
+        return workspace_id
     client_ip = request.client.host if request.client else "unknown"
     key = client_ip + ":" + workspace_id
     now = time.time()
-    # Expire abandoned workspaces and cap total in-memory namespaces.
     expired = [item for item, seen in _workspace_last_seen.items() if seen < now - WORKSPACE_TTL_SECONDS]
     for item in expired:
         _workspace_last_seen.pop(item, None)
@@ -105,26 +197,39 @@ class WorkspaceFileInput(BaseModel):
 async def list_workspace_files(request: Request):
     require_access(request)
     check_rate_limit(request.client.host if request.client else "unknown")
-    files = _workspace_files[workspace_key(request)]
+    key = workspace_key(request)
+    if _workspace_database_url():
+        files = _workspace_db_load(key)
+        return {"files": [{"name": name, "size": len(content.encode("utf-8"))} for name, content in sorted(files.items())],
+                "temporary": False, "storage": "postgresql"}
+    files = _workspace_files[key]
     return {"files": [{"name": name, "size": len(content.encode("utf-8"))} for name, content in sorted(files.items())],
-            "temporary": True, "note": "Files are held in server memory and may be cleared on restart or redeploy."}
+            "temporary": True, "storage": "memory", "note": "Files are held in server memory and may be cleared on restart or redeploy."}
 
 @app.get("/api/workspace/files/{name}")
 async def read_workspace_file(name: str, request: Request):
     require_access(request)
     check_rate_limit(request.client.host if request.client else "unknown")
     name = validate_workspace_filename(name)
-    content = _workspace_files[workspace_key(request)].get(name)
+    key = workspace_key(request)
+    if _workspace_database_url():
+        content = _workspace_db_load(key).get(name)
+    else:
+        content = _workspace_files[key].get(name)
     if content is None:
         raise HTTPException(status_code=404, detail="File not found.")
-    return {"name": name, "content": content}
+    return {"name": name, "content": content, "storage": "postgresql" if _workspace_database_url() else "memory"}
 
 @app.put("/api/workspace/files")
 async def write_workspace_file(payload: WorkspaceFileInput, request: Request):
     require_access(request)
     check_rate_limit(request.client.host if request.client else "unknown")
     name = validate_workspace_filename(payload.name)
-    files = _workspace_files[workspace_key(request)]
+    key = workspace_key(request)
+    if _workspace_database_url():
+        size = _workspace_db_save(key, name, payload.content)
+        return {"saved": True, "name": name, "size": size, "temporary": False, "storage": "postgresql"}
+    files = _workspace_files[key]
     if name not in files and len(files) >= MAX_WORKSPACE_FILES:
         raise HTTPException(status_code=413, detail="Workspace file limit reached (10 files).")
     total = sum(len(value.encode("utf-8")) for value in files.values())
@@ -135,18 +240,23 @@ async def write_workspace_file(payload: WorkspaceFileInput, request: Request):
     if total - old_size + new_size > MAX_WORKSPACE_TOTAL_BYTES:
         raise HTTPException(status_code=413, detail="Workspace storage limit reached (64 KB).")
     files[name] = payload.content
-    return {"saved": True, "name": name, "size": new_size, "temporary": True}
+    return {"saved": True, "name": name, "size": new_size, "temporary": True, "storage": "memory"}
 
 @app.delete("/api/workspace/files/{name}")
 async def delete_workspace_file(name: str, request: Request):
     require_access(request)
     check_rate_limit(request.client.host if request.client else "unknown")
     name = validate_workspace_filename(name)
-    files = _workspace_files[workspace_key(request)]
+    key = workspace_key(request)
+    if _workspace_database_url():
+        if not _workspace_db_delete(key, name):
+            raise HTTPException(status_code=404, detail="File not found.")
+        return {"deleted": True, "name": name, "storage": "postgresql"}
+    files = _workspace_files[key]
     if name not in files:
         raise HTTPException(status_code=404, detail="File not found.")
     del files[name]
-    return {"deleted": True, "name": name}
+    return {"deleted": True, "name": name, "storage": "memory"}
 
 
 class ChatMessage(BaseModel):
@@ -255,6 +365,7 @@ async def health():
         "status": "ok", "app": "Aarohi AI",
         "model_configured": bool(providers), "configured_provider_count": len(providers),
         "python_runner_configured": bool(os.getenv("TENSORLAKE_API_KEY", "").strip()),
+        "workspace_storage": "postgresql_configured" if _workspace_database_url() else "temporary_memory",
     }
 
 
