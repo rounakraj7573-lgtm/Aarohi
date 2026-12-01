@@ -1097,6 +1097,16 @@ _WORLD_NEWS_TARGETS = (
     ("Mexico", "North America", {"hl": "es-419", "gl": "MX", "ceid": "MX:es-419"}),
     ("Indonesia", "Asia", {"hl": "id-ID", "gl": "ID", "ceid": "ID:id"}),
     ("France", "Europe", {"hl": "fr-FR", "gl": "FR", "ceid": "FR:fr"}),
+    ("Philippines", "Asia", {"hl": "en-PH", "gl": "PH", "ceid": "PH:en"}),
+    ("South Korea", "Asia", {"hl": "ko-KR", "gl": "KR", "ceid": "KR:ko"}),
+    ("Thailand", "Asia", {"hl": "th-TH", "gl": "TH", "ceid": "TH:th"}),
+    ("Spain", "Europe", {"hl": "es-ES", "gl": "ES", "ceid": "ES:es"}),
+    ("Italy", "Europe", {"hl": "it-IT", "gl": "IT", "ceid": "IT:it"}),
+    ("Kenya", "Africa", {"hl": "en-KE", "gl": "KE", "ceid": "KE:en"}),
+    ("Egypt", "Africa", {"hl": "ar-EG", "gl": "EG", "ceid": "EG:ar"}),
+    ("Argentina", "South America", {"hl": "es-419", "gl": "AR", "ceid": "AR:es-419"}),
+    ("Chile", "South America", {"hl": "es-419", "gl": "CL", "ceid": "CL:es-419"}),
+    ("New Zealand", "Oceania", {"hl": "en-NZ", "gl": "NZ", "ceid": "NZ:en"}),
 )
 
 
@@ -1113,9 +1123,9 @@ def run_web_search(query: str):
             country_query = f"{country} {subject}latest news last {days} days"
             return _run_web_search_single(country_query, rss_edition=edition)
 
-        # Query countries independently. One result per successful country
-        # prevents a large US/UK result group from hiding other regions.
-        with ThreadPoolExecutor(max_workers=len(_WORLD_NEWS_TARGETS)) as pool:
+        # Query a balanced set of countries independently. Keep concurrency
+        # bounded so a wider geographic sweep does not overload free providers.
+        with ThreadPoolExecutor(max_workers=min(len(_WORLD_NEWS_TARGETS), 12)) as pool:
             groups = list(pool.map(search_country, _WORLD_NEWS_TARGETS))
         output = []
         for (country, continent, _edition), group in zip(_WORLD_NEWS_TARGETS, groups):
