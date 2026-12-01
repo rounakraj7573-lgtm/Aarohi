@@ -249,14 +249,14 @@ def test_rate_limit_blocks_requests_after_configured_threshold(monkeypatch):
     assert error.value.status_code == 429
 
 
-def test_frontend_chat_backup_is_device_local_and_not_claimed_as_cloud_sync():
+def test_frontend_chat_backup_keeps_local_fallback_and_supports_cloud_sync():
     frontend = Path(aarohi.BASE_DIR, "static", "app.js").read_text(encoding="utf-8")
     assert 'localStorage.getItem(CHAT_STORE_KEY)' in frontend
     assert 'localStorage.setItem(CHAT_STORE_KEY' in frontend
     assert 'localStorage.getItem("aarohi_saved_memory")' in frontend
-  assert 'fetch(API_BASE + "/api/profile"' in frontend
-  assert "function loadCloudProfile()" in frontend
-  assert "function syncCloudProfile()" in frontend
+    assert 'fetch(API_BASE + "/api/profile"' in frontend
+    assert "function loadCloudProfile()" in frontend
+    assert "function syncCloudProfile()" in frontend
 
 
 def test_chat_falls_back_to_next_configured_free_provider(monkeypatch):
