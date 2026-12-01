@@ -74,8 +74,71 @@ function validateLocalFilename(name) {
   return clean;
 }
 async function runWorkspaceCommand(command) {
-  // Browser-local storage is persistent across reloads/restarts and keeps the beta
-  // workspace usable without a paid database or an ephemeral server-memory store.
+  // Prefer durable PostgreSQL when the owner has connected a zero-cost database.
+  // If no database is configured, retain the existing browser-local mode.
+  let cloudEnabled = false;
+  if (typeof fetch === "function") {
+    try {
+      const health = await fetch(API_BASE + "/api/health");
+      if (health.ok) {
+        const healthData = await health.json();
+        cloudEnabled = healthData.workspace_storage === "postgresql_configured";
+      }
+    } catch {}
+  }
+  if (cloudEnabled) {
+    const cloudRequest = async (method, path, body) => {
+      const response = await fetch(API_BASE + path, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Aarohi-Access-Code": accessCode,
+          "X-Aarohi-Workspace-ID": workspaceId
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || "Cloud workspace request failed.");
+      return data;
+    };
+    if (command.method === "GET") {
+      const data = await cloudRequest("GET", "/api/workspace/files");
+      return data.files?.length
+        ? "Cloud workspace files:\n" + data.files.map(file => file.name + " (" + file.size + " bytes)").join("\n")
+        : "Cloud workspace is empty. Create a file to save it permanently in the connected database.";
+    }
+    const name = validateLocalFilename(command.name || command.body?.name);
+    if (command.method === "READ" || command.method === "DOWNLOAD") {
+      const data = await cloudRequest("GET", "/api/workspace/files/" + encodeURIComponent(name));
+      if (command.method === "READ") return "File: " + name + "\n\n" + data.content;
+      const extension = name.split(".").pop().toLowerCase();
+      const mime = ({ txt: "text/plain;charset=utf-8", py: "text/x-python;charset=utf-8", js: "text/javascript;charset=utf-8", html: "text/html;charset=utf-8", css: "text/css;charset=utf-8", json: "application/json;charset=utf-8", md: "text/markdown;charset=utf-8", csv: "text/csv;charset=utf-8", xml: "application/xml;charset=utf-8" })[extension] || "application/octet-stream";
+      const url = URL.createObjectURL(new Blob([data.content], { type: mime }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 15000);
+      return "Downloaded " + name + " from cloud workspace (" + mime.split(";")[0] + ").";
+    }
+    if (command.method === "DELETE") {
+      await cloudRequest("DELETE", "/api/workspace/files/" + encodeURIComponent(name));
+      return "Deleted " + name + " from cloud workspace.";
+    }
+    if (command.method === "PUT") {
+      const content = String(command.body?.content ?? "");
+      const size = workspaceBytes(content);
+      if (size > WORKSPACE_MAX_FILE_BYTES) throw new Error("This file is too large. Maximum size is 16 KB.");
+      const saved = await cloudRequest("PUT", "/api/workspace/files", { name, content });
+      if (!saved.saved || saved.name !== name || saved.size !== size) throw new Error("Cloud save could not be verified.");
+      const verify = await cloudRequest("GET", "/api/workspace/files/" + encodeURIComponent(name));
+      if (verify.content !== content) throw new Error("Cloud save verification failed. The existing file was not changed.");
+      return "Saved and verified " + name + " (" + size + " bytes) in cloud PostgreSQL storage.";
+    }
+    throw new Error("Unsupported workspace command.");
+  }
   const files = readLocalWorkspace();
   if (command.method === "GET") {
     const entries = Object.entries(files).sort(([a], [b]) => a.localeCompare(b));
@@ -131,7 +194,7 @@ function saveSessions() {
   try { localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(sessions.slice(0, 30))); } catch {}
 }
 function exportAarohiBackup() {
-  const payload = { app: "Aarohi AI", version: 2, exportedAt: new Date().toISOString(), memory: savedMemory, sessions, workspace: readLocalWorkspace() };
+  const payload = { app: "Aarohi AI", version: 2, exportedAt: new Date().toISOString(), memory: savedMemory, sessions, workspace: readLocalWorkspace(), workspaceId };
   const escapeHtml = value => String(value ?? "").replace(/[&<>\"\']/g, char => { if (char === "&") return "&amp;"; if (char === "<") return "&lt;"; if (char === ">") return "&gt;"; if (char === "\"") return "&quot;"; return "&#39;"; });
   const readableChats = sessions.map(session => {
     const messages = (Array.isArray(session.messages) ? session.messages : []).map(message =>
@@ -168,6 +231,10 @@ async function importAarohiBackup(file) {
     parsed = JSON.parse(embedded.textContent || "{}");
   }
   if (!parsed || parsed.app !== "Aarohi AI" || !Array.isArray(parsed.sessions)) throw new Error("This is not a valid Aarohi backup.");
+  const importedWorkspaceId = parsed.workspaceId === undefined ? null : String(parsed.workspaceId);
+  if (importedWorkspaceId !== null && !/^[A-Za-z0-9_-]{16,80}$/.test(importedWorkspaceId)) {
+    throw new Error("Backup workspace identity is invalid.");
+  }
   // Validate the entire workspace snapshot before writing anything. Older
   // version-1 backups simply restore an empty workspace.
   const importedWorkspace = parsed.workspace === undefined ? readLocalWorkspace() : {};
@@ -199,13 +266,20 @@ async function importAarohiBackup(file) {
   const previousStorage = {
     chats: localStorage.getItem(CHAT_STORE_KEY),
     memory: localStorage.getItem("aarohi_saved_memory"),
-    workspace: localStorage.getItem(WORKSPACE_STORE_KEY)
+    workspace: localStorage.getItem(WORKSPACE_STORE_KEY),
+    workspaceId: localStorage.getItem("aarohi_workspace_id")
   };
   try {
     // Persist and verify every backup section before changing the in-memory UI state.
     // If one storage write fails (for example, the browser quota is full), restore
     // the previous values so a failed import cannot leave a half-restored backup.
     localStorage.setItem(WORKSPACE_STORE_KEY, JSON.stringify(importedWorkspace));
+    if (importedWorkspaceId) {
+      localStorage.setItem("aarohi_workspace_id", importedWorkspaceId);
+      if (localStorage.getItem("aarohi_workspace_id") !== importedWorkspaceId) {
+        throw new Error("Workspace identity restore could not be verified.");
+      }
+    }
     if (JSON.stringify(readLocalWorkspace()) !== JSON.stringify(importedWorkspace)) {
       throw new Error("Workspace restore could not be verified.");
     }
@@ -225,7 +299,8 @@ async function importAarohiBackup(file) {
     for (const [key, previous] of [
       [WORKSPACE_STORE_KEY, previousStorage.workspace],
       [CHAT_STORE_KEY, previousStorage.chats],
-      ["aarohi_saved_memory", previousStorage.memory]
+      ["aarohi_saved_memory", previousStorage.memory],
+      ["aarohi_workspace_id", previousStorage.workspaceId]
     ]) {
       try {
         if (previous === null) localStorage.removeItem(key);
@@ -235,6 +310,7 @@ async function importAarohiBackup(file) {
     throw new Error(error.message || "Backup restore failed. Check browser storage.");
   }
   sessions = nextSessions;
+  if (importedWorkspaceId) workspaceId = importedWorkspaceId;
   if (hasImportedMemory) {
     savedMemory = nextMemory;
     refreshMemoryStatus();
