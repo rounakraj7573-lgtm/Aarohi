@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-11-30  
-Code revision under audit: `12ed3f54099a819a7eb15a8c9ae6a32fea9879ba`
+Last audited: 2026-12-01  
+Code revision under audit: `6209830123949130a6508f7ce45f7cc4fcb2c2dc`
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -10,20 +10,20 @@ Status meanings:
 
 | Area | Status | Evidence and remaining work |
 |---|---|---|
-| Backend deployment | VERIFIED | Render reports latest main revision `12ed3f5` live on 2026-11-30. Build and deploy succeeded; Uvicorn startup completed and Render recorded `HEAD /` 200 plus `GET /` 200. |
-| Frontend deployment | VERIFIED | Render reports static-site deploy for latest main revision `12ed3f5` live on 2026-11-30. Real browser and Android interaction testing is still outstanding. |
-| Backend health | PARTIAL | CI TestClient `/api/health` and homepage checks pass; Render's 2026-11-29 deployment probes returned root `HEAD /` and `GET /` 200. A direct public `/api/health` fetch was blocked by DNS/network access in this audit runtime, so the live health endpoint itself is not independently verified. |
-| Frontend/mobile UI | PARTIAL | Frontend JavaScript syntax check passes; responsive layout and mobile-menu source checks exist. No real Android/browser interaction session or accessibility audit yet. |
+| Backend deployment | VERIFIED | Render reports latest main revision `6209830` live on 2026-12-01. Build and deploy succeeded; Uvicorn startup completed and Render recorded `HEAD /` 200 plus `GET /` 200. |
+| Frontend deployment | VERIFIED | Render reports static-site deploy for latest main revision `6209830` live on 2026-12-01. Real browser and Android interaction testing is still outstanding. |
+| Backend health | PARTIAL | CI TestClient `/api/health` and homepage checks pass; latest Render deployment logs on 2026-12-01 show root `HEAD /` and `GET /` 200. Direct public `/api/health` and frontend URL fetches were blocked by this audit runtime, and no request logs followed deployment; the live health endpoint is not independently verified. Render's configured healthCheckPath is empty. |
+| Frontend/mobile UI | PARTIAL | JavaScript syntax and mobile viewport/safe-area/reduced-motion source checks pass. No real Android/browser interaction session or accessibility audit yet. |
 | AI providers | PARTIAL | Provider allowlist/configuration checks and mocked provider chat tests pass. Live provider responses, current free quotas, and provider-specific failure/retry behavior are not verified. No paid calls were made. |
 | Chat | PARTIAL | Chat route and Aarohi identity behavior have mocked tests. A live model conversation has not been verified in this audit. |
 | Web research and recent news | PARTIAL | Broad world-news mode queries 12 named countries across six continent buckets using local Google News editions plus Bing RSS/DDGS, carries the user's explicit subject into each country query, and requires topic matches when a topic is supplied. A new regression investigation found that the detailed test prompt extracted the common conjunction `or` as its only topic, causing every regional query to require an unrelated `or` match. Added `or` to generic prompt terms and two regression tests: detailed formatting instructions add no subject, while an explicit AI subject is preserved. Targeted Python assertions pass. Live deployed article dates, publisher URLs, and 8-country coverage remain unverified. |
 | Website reader | PARTIAL | Direct HTML extraction and a separate search-snippet fallback are implemented; fallback output explicitly says it is snippets, not fetched page content. No new deployed live-page read was performed. |
 | Cloud Python sandbox | NOT TESTED | Tensorlake integration exists, but no actual safe deployed execution or verified zero-cost allowance has been established. Do not enable paid usage. |
-| Workspace files/downloads | PARTIAL | Browser files are localStorage-only; backend workspace files are temporary in-memory storage and are not durable cloud sync. Full save/read/list/delete/download round-trip remains unverified in a real browser. |
-| Chat export/import | PARTIAL | Browser-side HTML/JSON backup code exists; complete export-then-import round-trip has not been verified in a real browser. |
+| Workspace files/downloads | PARTIAL | Node behavior tests execute browser-local save/list/read/delete and file-size validation; browser storage remains device-local. Backend workspace files are temporary in-memory storage. Real Android/browser download flow remains unverified. |
+| Chat export/import | PARTIAL | Five Node behavior tests cover HTML export/import round-trip, legacy backup workspace preservation, invalid-data rejection, storage-failure rollback, and workspace CRUD. Actual Android/browser file-picker and download interaction remains unverified. |
 | Access, CORS, rate limits, SSRF and security | PARTIAL | Access-code enforcement, CORS preflight, rate limits, filename validation, public-URL checks and redirect-hop validation have automated coverage. This is not a security certification; DNS rebinding and broader abuse cases still need review. |
 | Performance and error handling | PARTIAL | Timeouts, bounded concurrency, rate limits and error responses have source/tests. Recent-news requests skip GDELT because its seen timestamp is not a verified publisher date. Render static-site build logs also show root-level backend dependencies (including LiteLLM and Tensorlake) being installed even though the frontend service has an empty build command and publishes `static`; this appears to be avoidable build work, but no Render service-setting change was made. No load test, latency benchmark, or Android performance measurement yet. |
-| Continuous integration | PARTIAL | Previous GitHub Actions run #46222940778 passed 61 tests on `d48d64c`. Two new regression tests were committed on `12ed3f5`; their targeted Python assertions pass, but the connected GitHub status endpoint returned no check statuses for the new commit, so the full latest pytest run is not claimed. |
+| Continuous integration | VERIFIED | GitHub Actions run [#46571874802](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/46571874802) passed on `6209830`: backend compile, frontend JavaScript syntax check, **5 Node frontend behavior tests**, and **67 pytest tests** all succeeded. |
 
 ## Current audit evidence (2026-11-29)
 
@@ -85,3 +85,17 @@ Status meanings:
 3. Complete real browser/Android flows for chat, mobile layout, workspace files/downloads, and chat export/import.
 4. Decide whether workspace files should remain explicitly browser-local or be moved to a genuinely durable zero-cost store; the current in-memory API is temporary.
 5. Complete consolidated end-to-end testing before calling Aarohi production-ready.
+
+
+## Current audit evidence (2026-12-01)
+
+- Reviewed the latest main branch, current tests, recent commits, both Render service configurations, deployment events, and backend application/request logs.
+- Found a data-integrity gap in `importAarohiBackup`: chat sessions and saved memory were changed before the workspace write was confirmed. If browser storage rejected the workspace write (for example, quota exhaustion), the user could be left with a partially restored backup.
+- Changed backup restore to stage the next chats, memory, and workspace; persist and verify each section before changing in-memory UI state; and attempt to restore all previous localStorage values if any persistence step fails.
+- Added `tests/frontend_backup.test.cjs` with five executable Node tests covering HTML export/import round-trip (chats, memory, workspace), legacy JSON backup workspace preservation, invalid workspace rejection before state changes, rollback after a simulated storage quota failure, and browser-local workspace CRUD/file-size validation.
+- Updated GitHub Actions to run the frontend behavior tests in addition to Python tests. Two intermediate runs exposed issues in the new test harness (regex escaping and omitted injected workspace constants); both were corrected. Final workflow run #46571874802 passed: **5 Node tests and 67 pytest tests**, plus backend compilation and frontend JavaScript syntax checks.
+- Latest main revision: `6209830123949130a6508f7ce45f7cc4fcb2c2dc`. The backend and frontend Render services both deployed this revision successfully on 2026-12-01. Backend logs show Uvicorn startup complete, Render `HEAD /` returned 200, and Render `GET /` returned 200. Frontend deployment event ended successfully.
+- Public HTTP fetches of `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com` were attempted but inaccessible from this audit runtime. No API request logs appeared after deployment, so no live news/provider/sandbox request was observed. `/api/health` is verified through TestClient only, not an external live probe.
+- Backend Render configuration still reports the Free plan. No secrets or environment variables were changed, no paid dependency or provider call was added, and no Tensorlake execution was attempted because a zero-cost allowance cannot be confirmed.
+- Feature status remains: backend/frontend deployment VERIFIED; CI VERIFIED; backend health, mobile UI, AI providers, chat, web research, webpage reader, workspace/download, backup restore, security, and performance PARTIAL; cloud Python sandbox NOT TESTED. Browser-local workspace/chat data is not cloud-synced; backend workspace API remains temporary in-memory storage.
+- The latest tests establish frontend backup and local-workspace behavior in a Node VM harness, not in a real browser or Android device. They do not establish live news quality, publisher dates/URLs, live AI-provider availability, or sandbox availability.
