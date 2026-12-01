@@ -5,3 +5,4 @@ pydantic>=2.8,<3.0
 litellm>=1.60,<2.0
 ddgs>=9.6,<10.0
 tensorlake==0.5.163
+psycopg[binary]>=3.2,<4
