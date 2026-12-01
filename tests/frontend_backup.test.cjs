@@ -46,7 +46,7 @@ function createHarness(options = {}) {
     },
     DOMParser: class {
       parseFromString(raw) {
-        const match = raw.match(/<script type="application\\/json" id="aarohi-backup-data">([\\s\\S]*?)<\\/script>/);
+        const match = raw.match(/<script type="application\/json" id="aarohi-backup-data">([\s\S]*?)<\/script>/);
         return {
           getElementById(id) {
             return id === "aarohi-backup-data" && match ? { textContent: match[1] } : null;
