@@ -340,3 +340,49 @@ def test_mobile_viewport_supports_safe_areas_and_reduced_motion():
     assert "100dvh" in styles
     assert "env(safe-area-inset-bottom)" in styles
     assert "prefers-reduced-motion: reduce" in styles
+
+
+def test_workspace_routes_use_durable_database_when_configured(monkeypatch):
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
+    stored = {}
+
+    def fake_load(workspace_id):
+        return dict(stored.get(workspace_id, {}))
+
+    def fake_save(workspace_id, name, content):
+        stored.setdefault(workspace_id, {})[name] = content
+        return len(content.encode("utf-8"))
+
+    def fake_delete(workspace_id, name):
+        return stored.get(workspace_id, {}).pop(name, None) is not None
+
+    monkeypatch.setattr(aarohi, "_workspace_db_load", fake_load)
+    monkeypatch.setattr(aarohi, "_workspace_db_save", fake_save)
+    monkeypatch.setattr(aarohi, "_workspace_db_delete", fake_delete)
+
+    headers = access_headers("cross_device_workspace_12345")
+    saved = client.put(
+        "/api/workspace/files",
+        headers=headers,
+        json={"name": "notes.txt", "content": "persist this"},
+    )
+    listed = client.get("/api/workspace/files", headers=headers)
+    read = client.get("/api/workspace/files/notes.txt", headers=headers)
+    deleted = client.delete("/api/workspace/files/notes.txt", headers=headers)
+
+    assert saved.status_code == 200
+    assert saved.json()["storage"] == "postgresql"
+    assert saved.json()["temporary"] is False
+    assert listed.json()["files"] == [{"name": "notes.txt", "size": 12}]
+    assert listed.json()["storage"] == "postgresql"
+    assert read.json()["content"] == "persist this"
+    assert deleted.json()["deleted"] is True
+    assert "cross_device_workspace_12345" not in stored or not stored["cross_device_workspace_12345"]
+
+
+def test_health_reports_cloud_workspace_configuration(monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["workspace_storage"] == "postgresql_configured"
