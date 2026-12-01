@@ -254,6 +254,9 @@ def test_frontend_chat_backup_is_device_local_and_not_claimed_as_cloud_sync():
     assert 'localStorage.getItem(CHAT_STORE_KEY)' in frontend
     assert 'localStorage.setItem(CHAT_STORE_KEY' in frontend
     assert 'localStorage.getItem("aarohi_saved_memory")' in frontend
+  assert 'fetch(API_BASE + "/api/profile"' in frontend
+  assert "function loadCloudProfile()" in frontend
+  assert "function syncCloudProfile()" in frontend
 
 
 def test_chat_falls_back_to_next_configured_free_provider(monkeypatch):
@@ -386,3 +389,51 @@ def test_health_reports_cloud_workspace_configuration(monkeypatch):
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["workspace_storage"] == "postgresql_configured"
+
+
+def test_cloud_profile_routes_round_trip_memory_and_chat_history(monkeypatch):
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
+    stored = {}
+
+    def fake_load(workspace_id):
+        return dict(stored.get(workspace_id, {"memory": "", "sessions": []}))
+
+    def fake_save(workspace_id, memory, sessions):
+        stored[workspace_id] = {"memory": memory, "sessions": sessions}
+
+    monkeypatch.setattr(aarohi, "_profile_db_load", fake_load)
+    monkeypatch.setattr(aarohi, "_profile_db_save", fake_save)
+    headers = access_headers("profile_workspace_123456")
+
+    saved = client.put(
+        "/api/profile",
+        headers=headers,
+        json={
+            "memory": "Prefers simple Hinglish",
+            "sessions": [{
+                "id": "chat-1",
+                "title": "Aarohi test",
+                "updatedAt": 123,
+                "messages": [{"role": "user", "content": "Hello"}],
+                "apiHistory": [{"role": "assistant", "content": "Hi"}],
+            }],
+        },
+    )
+    loaded = client.get("/api/profile", headers=headers)
+
+    assert saved.status_code == 200
+    assert saved.json()["saved"] is True
+    assert loaded.status_code == 200
+    assert loaded.json()["storage"] == "postgresql"
+    assert loaded.json()["memory"] == "Prefers simple Hinglish"
+    assert loaded.json()["sessions"][0]["messages"][0]["content"] == "Hello"
+
+
+def test_cloud_profile_requires_access_and_database(monkeypatch):
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    denied = client.get("/api/profile")
+    unavailable = client.get("/api/profile", headers=access_headers())
+    assert denied.status_code == 401
+    assert unavailable.status_code == 503
