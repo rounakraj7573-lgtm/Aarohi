@@ -200,8 +200,64 @@ async function runWorkspaceCommand(command) {
 }
 
 function currentSession() { return sessions.find(s => s.id === activeSessionId); }
+let cloudProfileEnabled = false;
+let cloudSyncQueue = Promise.resolve();
+function cloudProfileHeaders() {
+  return { "Content-Type": "application/json", "X-Aarohi-Access-Code": accessCode, "X-Aarohi-Workspace-ID": workspaceId };
+}
+function syncCloudProfile() {
+  if (!cloudProfileEnabled) return;
+  const snapshot = {
+    memory: savedMemory,
+    sessions: sessions.slice(0, 30),
+  };
+  cloudSyncQueue = cloudSyncQueue.catch(() => {}).then(async () => {
+    const response = await fetch(API_BASE + "/api/profile", {
+      method: "PUT",
+      headers: cloudProfileHeaders(),
+      body: JSON.stringify(snapshot),
+    });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.detail || "Cloud profile sync failed.");
+    }
+  }).catch(error => {
+    cloudProfileEnabled = false;
+    if (memoryButton) memoryButton.title = "Cloud sync paused: " + (error.message || "unavailable") + ". Your local memory and backup remain available.";
+  });
+}
+async function loadCloudProfile() {
+  try {
+    const response = await fetch(API_BASE + "/api/profile", { headers: cloudProfileHeaders() });
+    if (!response.ok) return;
+    const cloud = await response.json();
+    if (cloud.storage !== "postgresql" || !Array.isArray(cloud.sessions)) return;
+    const merged = new Map();
+    [...cloud.sessions, ...sessions].forEach(session => {
+      if (!session || typeof session.id !== "string" || !Array.isArray(session.messages)) return;
+      const previous = merged.get(session.id);
+      if (!previous || Number(session.updatedAt || 0) >= Number(previous.updatedAt || 0)) merged.set(session.id, session);
+    });
+    sessions = [...merged.values()].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0)).slice(0, 30);
+    if (typeof cloud.memory === "string" && cloud.memory) savedMemory = cloud.memory.slice(0, 4000);
+    localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(sessions));
+    if (savedMemory) localStorage.setItem("aarohi_saved_memory", savedMemory);
+    cloudProfileEnabled = true;
+    refreshMemoryStatus();
+    if (activeSessionId && !sessions.some(session => session.id === activeSessionId)) activeSessionId = "";
+    if (activeSessionId) openSession(activeSessionId);
+    else if (sessions.length) { activeSessionId = sessions[0].id; openSession(activeSessionId); }
+    else newChat();
+    renderChatList();
+    syncCloudProfile();
+    if (memoryButton) memoryButton.title = "Memory and chat history sync through your configured cloud database.";
+  } catch {
+    cloudProfileEnabled = false;
+  }
+}
 function saveSessions() {
   try { localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(sessions.slice(0, 30))); } catch {}
+  syncCloudProfile();
 }
 function exportAarohiBackup() {
   const payload = { app: "Aarohi AI", version: 2, exportedAt: new Date().toISOString(), memory: savedMemory, sessions, workspace: readLocalWorkspace(), workspaceId };
@@ -453,6 +509,7 @@ memoryButton?.addEventListener("click", () => {
   if (savedMemory) localStorage.setItem("aarohi_saved_memory", savedMemory);
   else localStorage.removeItem("aarohi_saved_memory");
   refreshMemoryStatus();
+  syncCloudProfile();
   closeSidebar();
 });
 
@@ -695,6 +752,7 @@ document.querySelector(".main").addEventListener("click", event => {
 if (activeSessionId) openSession(activeSessionId);
 else newChat();
 renderChatList();
+loadCloudProfile();
 loadProviders();
 checkHealth();
 
