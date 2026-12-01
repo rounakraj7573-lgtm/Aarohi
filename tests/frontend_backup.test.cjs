@@ -62,6 +62,7 @@ function createHarness(options = {}) {
     sessions: options.sessions || [],
     savedMemory: options.memory || "",
     activeSessionId: "",
+    workspaceId: options.workspaceId || "browser_workspace_000001",
     makeTitle(value) { return String(value || "New chat").slice(0, 34); },
     refreshMemoryStatus() {},
     openSession() {},
@@ -93,6 +94,19 @@ function backupPayload(overrides = {}) {
     ...overrides
   };
 }
+
+test("backup carries the cloud workspace identity across devices", async () => {
+  const source = createHarness({ workspaceId: "shared_workspace_123456" });
+  source.api.exportAarohiBackup();
+  const blob = source.getLastBlob();
+  const html = await blob.text();
+  assert.match(html, /"workspaceId":"shared_workspace_123456"/);
+
+  const target = createHarness({ workspaceId: "different_workspace_654321" });
+  await target.api.importAarohiBackup(blob);
+  assert.equal(target.sandbox.workspaceId, "shared_workspace_123456");
+  assert.equal(target.values.get("aarohi_workspace_id"), "shared_workspace_123456");
+});
 
 test("HTML export round-trips chats, memory and workspace", async () => {
   const source = createHarness({
