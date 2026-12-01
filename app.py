@@ -1,4 +1,5 @@
 import os
+import json
 import time
 import hmac
 import asyncio
@@ -161,6 +162,57 @@ def _workspace_db_delete(workspace_id: str, name: str) -> bool:
         raise HTTPException(status_code=503, detail="Cloud workspace delete failed. Please retry.")
 
 
+def _profile_db_load(workspace_id: str) -> dict:
+    try:
+        with _workspace_db_connect() as connection:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS aarohi_user_profiles (
+                    workspace_id TEXT PRIMARY KEY,
+                    memory TEXT NOT NULL DEFAULT '',
+                    sessions JSONB NOT NULL DEFAULT '[]'::jsonb,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )"""
+            )
+            row = connection.execute(
+                "SELECT memory, sessions FROM aarohi_user_profiles WHERE workspace_id = %s",
+                (workspace_id,),
+            ).fetchone()
+        if not row:
+            return {"memory": "", "sessions": []}
+        sessions = row[1] if isinstance(row[1], list) else json.loads(row[1] or "[]")
+        return {"memory": row[0] or "", "sessions": sessions if isinstance(sessions, list) else []}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print("Aarohi profile database read failed: " + type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Cloud memory and chat history could not be read. Please retry.")
+
+
+def _profile_db_save(workspace_id: str, memory: str, sessions: list) -> None:
+    try:
+        with _workspace_db_connect() as connection:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS aarohi_user_profiles (
+                    workspace_id TEXT PRIMARY KEY,
+                    memory TEXT NOT NULL DEFAULT '',
+                    sessions JSONB NOT NULL DEFAULT '[]'::jsonb,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )"""
+            )
+            connection.execute(
+                """INSERT INTO aarohi_user_profiles (workspace_id, memory, sessions, updated_at)
+                   VALUES (%s, %s, %s::jsonb, NOW())
+                   ON CONFLICT (workspace_id) DO UPDATE
+                   SET memory = EXCLUDED.memory, sessions = EXCLUDED.sessions, updated_at = NOW()""",
+                (workspace_id, memory, json.dumps(sessions, ensure_ascii=False)),
+            )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        print("Aarohi profile database write failed: " + type(exc).__name__)
+        raise HTTPException(status_code=503, detail="Cloud memory and chat history could not be saved. Local data remains available.")
+
+
 def workspace_key(request: Request) -> str:
     workspace_id = request.headers.get("X-Aarohi-Workspace-ID", "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", workspace_id):
@@ -192,6 +244,54 @@ def validate_workspace_filename(name: str) -> str:
 class WorkspaceFileInput(BaseModel):
     name: str = Field(min_length=1, max_length=64)
     content: str = Field(max_length=MAX_WORKSPACE_FILE_BYTES)
+
+class CloudProfileInput(BaseModel):
+    memory: str = Field(default="", max_length=4000)
+    sessions: list[dict] = Field(default_factory=list, max_length=30)
+
+@app.get("/api/profile")
+async def get_cloud_profile(request: Request):
+    require_access(request)
+    check_rate_limit(request.client.host if request.client else "unknown")
+    if not _workspace_database_url():
+        raise HTTPException(status_code=503, detail="Cloud memory is not configured. Local memory and backups remain available.")
+    return {**_profile_db_load(workspace_key(request)), "storage": "postgresql", "temporary": False}
+
+@app.put("/api/profile")
+async def save_cloud_profile(payload: CloudProfileInput, request: Request):
+    require_access(request)
+    check_rate_limit(request.client.host if request.client else "unknown")
+    if not _workspace_database_url():
+        raise HTTPException(status_code=503, detail="Cloud memory is not configured. Local memory and backups remain available.")
+    safe_sessions = []
+    total_bytes = len(payload.memory.encode("utf-8"))
+    for session in payload.sessions:
+        if not isinstance(session, dict):
+            continue
+        clean = {
+            "id": str(session.get("id", ""))[:80],
+            "title": str(session.get("title", "Chat"))[:120],
+            "updatedAt": session.get("updatedAt", 0),
+            "messages": [],
+            "apiHistory": [],
+        }
+        for field in ("messages", "apiHistory"):
+            items = session.get(field, [])
+            if not isinstance(items, list):
+                continue
+            for item in items[-40:]:
+                if not isinstance(item, dict):
+                    continue
+                role = str(item.get("role", "user"))[:20]
+                content = str(item.get("content", ""))
+                total_bytes += len(content.encode("utf-8"))
+                clean[field].append({"role": role, "content": content[:20000]})
+        safe_sessions.append(clean)
+    if total_bytes > 256_000:
+        raise HTTPException(status_code=413, detail="Cloud profile limit reached (256 KB). Export a backup and shorten old chats.")
+    _profile_db_save(workspace_key(request), payload.memory, safe_sessions)
+    return {"saved": True, "storage": "postgresql", "temporary": False, "sessions": len(safe_sessions)}
+
 
 @app.get("/api/workspace/files")
 async def list_workspace_files(request: Request):
