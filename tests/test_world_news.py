@@ -160,3 +160,38 @@ def test_world_news_targets_are_balanced_across_all_six_continents():
         for countries in by_continent.values()
         for _, edition in countries
     )
+
+
+def test_regional_country_context_is_trusted_only_for_localized_google_news():
+    assert aarohi._trust_regional_country_context(
+        "news.google.com", {"hl": "en-IN", "gl": "IN", "ceid": "IN:en"}
+    )
+    assert not aarohi._trust_regional_country_context(
+        "ddgs", {"hl": "en-IN", "gl": "IN", "ceid": "IN:en"}
+    )
+    assert not aarohi._trust_regional_country_context(
+        "www.bing.com", {"hl": "en-IN", "gl": "IN", "ceid": "IN:en"}
+    )
+
+
+def test_research_api_preserves_publisher_metadata(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.setattr(aarohi, "run_web_search", lambda query: [{
+        "title": "India announces a new science programme",
+        "href": "https://publisher.example/india/science",
+        "body": "A factual summary",
+        "published_at": "2026-11-27T08:00:00+00:00",
+        "publisher": "Example News",
+        "source_provider": "news.google.com",
+    }])
+    client = TestClient(aarohi.app)
+    response = client.post(
+        "/api/research",
+        headers={"X-Aarohi-Access-Code": "test-access-code"},
+        json={"query": "India latest news"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["results"][0]["publisher"] == "Example News"
