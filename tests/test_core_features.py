@@ -521,3 +521,18 @@ def test_website_reader_prefers_semantic_article_content():
     assert "Primary article headline" in selected
     assert "Sidebar recommendation content" not in selected
     assert "Additional page chrome" not in selected
+
+
+def test_website_reader_void_tags_do_not_break_article_scope():
+    parser = aarohi._PageTextParser()
+    parser.feed(
+        "<html><body><main><h1>Article begins</h1><img src='cover.jpg'>"
+        "<p>" + ("Readable article sentence. " * 6) + "</p>"
+        "<br><article>Nested article section remains included.</article>"
+        "</main><aside>Sidebar stays excluded.</aside></body></html>"
+    )
+    semantic = " ".join(parser.semantic_parts)
+    assert "Article begins" in semantic
+    assert "Readable article sentence" in semantic
+    assert "Nested article section" in semantic
+    assert "Sidebar stays excluded" not in semantic
