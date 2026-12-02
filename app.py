@@ -1604,12 +1604,26 @@ async def run_code(payload: CodeRunRequest, request: Request):
     if not await _try_acquire_code_slot():
         raise HTTPException(status_code=429, detail="Aarohi's cloud code runner is busy. Please try again shortly.")
     try:
+        if not os.getenv("TENSORLAKE_API_KEY", "").strip():
+            # Zero-cost fallback for simple expressions only. This AST evaluator
+            # does not run arbitrary Python, imports, loops, filesystem or network
+            # operations, and is clearly labeled as restricted execution.
+            try:
+                output = await asyncio.to_thread(run_safe_python, payload.code)
+            except (SyntaxError, ValueError, ZeroDivisionError, OverflowError) as exc:
+                raise HTTPException(status_code=400, detail="Restricted Python mode: " + str(exc)[:220])
+            return {
+                "output": output,
+                "exit_code": 0,
+                "execution": "Aarohi restricted Python evaluator",
+                "limitations": "No imports, loops, functions, packages, filesystem or internet. Configure an isolated cloud sandbox for full Python.",
+            }
         result = await asyncio.to_thread(run_tensorlake_python, payload.code)
-        if result.get("error"):
-            return result
         return result
     except TimeoutError as exc:
         raise HTTPException(status_code=408, detail=str(exc)[:240])
+    except HTTPException:
+        raise
     except Exception as exc:
         print("Aarohi Tensorlake execution error: " + type(exc).__name__ + ": " + str(exc)[:300])
         raise HTTPException(status_code=502, detail="Cloud sandbox could not run this code. Check Tensorlake free-tier availability and backend logs.")
