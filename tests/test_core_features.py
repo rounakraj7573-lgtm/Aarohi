@@ -457,3 +457,51 @@ def test_cloud_profile_requires_access_and_database(monkeypatch):
     unavailable = client.get("/api/profile", headers=access_headers())
     assert denied.status_code == 401
     assert unavailable.status_code == 503
+
+
+def test_website_reader_accepts_xhtml_content_type(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+        headers = {"content-type": "application/xhtml+xml; charset=utf-8"}
+        encoding = "utf-8"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def iter_bytes(self):
+            yield (
+                b"<html xmlns='http://www.w3.org/1999/xhtml'><head>"
+                b"<title>XHTML article</title></head><body><main>"
+                b"<h1>Important XHTML content</h1>"
+                b"<p>This page contains enough readable content for the reader.</p>"
+                b"</main></body></html>"
+            )
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def stream(self, method, url):
+            return FakeResponse()
+
+    monkeypatch.setattr(aarohi.httpx, "Client", FakeClient)
+    monkeypatch.setattr(
+        aarohi, "_validate_public_http_url",
+        lambda value: aarohi.urlparse(value),
+    )
+
+    page = aarohi.fetch_public_website("https://example.com/article")
+    assert page["title"] == "XHTML article"
+    assert "Important XHTML content" in page["content"]
