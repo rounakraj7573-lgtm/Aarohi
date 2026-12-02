@@ -591,8 +591,12 @@ def fetch_public_website(raw_url: str):
                     continue
                 last_status = response.status_code
                 response.raise_for_status()
-                if "text/html" not in response.headers.get("content-type", "").lower():
-                    raise ValueError("This URL does not return an HTML webpage.")
+                content_type = response.headers.get("content-type", "").lower()
+                if not any(
+                    mime in content_type
+                    for mime in ("text/html", "application/xhtml+xml")
+                ):
+                    raise ValueError("This URL does not return an HTML or XHTML webpage.")
                 total = 0
                 for chunk in response.iter_bytes():
                     total += len(chunk)
