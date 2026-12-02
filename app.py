@@ -1471,7 +1471,7 @@ async def run_agent(payload: AgentRequest, request: Request):
     task = payload.task.strip()
     tool_results = []
     # Public GitHub repository reader: read-only, restricted to github.com URLs.
-    github_url_match = re.search(r"https://github\\.com/[^\\s<>\\"']+", task, re.I)
+    github_url_match = re.search(r"https://github\.com/[^\s<>\"']+", task, re.I)
     if github_url_match:
         try:
             github_data = await asyncio.wait_for(
