@@ -479,6 +479,7 @@ class ResearchRequest(BaseModel):
 class _PageTextParser(HTMLParser):
     # Filter page chrome and promotional/language widgets before collecting text.
     SKIP_TAGS = {"script", "style", "noscript", "svg", "nav", "header", "footer", "aside", "form", "button"}
+    VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
     SKIP_WORDS = re.compile(r"language-selector|language list|donate|donation|fundraiser|banner|footer|sidebar|navigation|navbox|cookie|consent", re.I)
     def __init__(self):
         super().__init__()
@@ -491,6 +492,8 @@ class _PageTextParser(HTMLParser):
         self.skip_stack = []
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
+        if tag in self.VOID_TAGS:
+            return
         attr_map = {str(k).lower(): str(v or "") for k, v in attrs}
         label = attr_map.get("id", "") + " " + attr_map.get("class", "")
         excluded = tag in self.SKIP_TAGS or bool(self.SKIP_WORDS.search(label))
@@ -504,6 +507,8 @@ class _PageTextParser(HTMLParser):
             self.in_title = True
     def handle_endtag(self, tag):
         tag = tag.lower()
+        if tag in self.VOID_TAGS:
+            return
         if tag == "title":
             self.in_title = False
         for index in range(len(self.skip_stack) - 1, -1, -1):
