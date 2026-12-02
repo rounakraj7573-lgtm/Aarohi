@@ -906,7 +906,11 @@ def _run_web_search_single(query: str, rss_edition=None):
                     continue
                 candidate["href"] = resolved_url
 
-            if not _valid_search_item(candidate, query, trust_country_context=bool(rss_edition)):
+            # Only the country-specific Google News edition provides regional
+            # context. DDGS and Bing results must independently match the country;
+            # otherwise unrelated global headlines can be mislabeled as local news.
+            trust_regional_context = bool(rss_edition) and provider == "news.google.com"
+            if not _valid_search_item(candidate, query, trust_country_context=trust_regional_context):
                 stats["rejected"] += 1
                 continue
             candidate["href"] = str(candidate.get("href") or candidate.get("url") or "").strip()
@@ -932,6 +936,7 @@ def _run_web_search_single(query: str, rss_edition=None):
                     "href": str(item.get("url") or item.get("href") or ""),
                     "body": " · ".join(str(item.get(key) or "") for key in ("date", "source", "body"))[:700],
                     "published_at": item.get("date") or "",
+                    "publisher": str(item.get("source") or "")[:160],
                 })
             add_candidates(normalized, "ddgs")
         else:
@@ -1022,9 +1027,11 @@ def _run_web_search_single(query: str, rss_edition=None):
                 title = fields.get("title", "")
                 description = re.sub(r"<[^>]+>", " ", fields.get("description") or fields.get("summary") or fields.get("content") or "").strip()
                 pubdate = fields.get("pubdate") or fields.get("published") or fields.get("updated") or ""
+                publisher = re.sub(r"<[^>]+>", " ", fields.get("source") or "").strip()
                 snippet = (pubdate + " · " + description).strip(" ·")
                 if title and link:
-                    items.append({"title": title[:240], "href": link, "body": snippet[:700], "published_at": pubdate})
+                    items.append({"title": title[:240], "href": link, "body": snippet[:700],
+                                  "published_at": pubdate, "publisher": publisher[:160]})
             provider = urlparse(feed_url).hostname or "rss"
             if not items:
                 failures.append(provider + ":NoFeedItems")
@@ -1275,6 +1282,7 @@ async def research(payload: ResearchRequest, request: Request):
             if url.startswith(("https://", "http://")) and title:
                 cleaned.append({"title": title, "url": url, "snippet": snippet,
                                 "published_at": item.get("published_at"),
+                                "publisher": str(item.get("publisher") or ""),
                                 "source_provider": item.get("source_provider"),
                                 "country_query": item.get("country_query"),
                                 "continent_query": item.get("continent_query")})
