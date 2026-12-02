@@ -166,17 +166,32 @@ def test_workspace_api_rejects_requests_without_configured_access(monkeypatch):
     assert response.status_code == 503
 
 
-def test_cloud_python_runner_reports_unconfigured_state_without_false_success(monkeypatch):
+def test_python_runner_uses_labeled_restricted_zero_cost_fallback(monkeypatch):
     monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
     response = client.post(
         "/api/code/run",
         headers=access_headers(),
-        json={"code": "print('hello')"},
+        json={"code": "answer = 6 * 7\\nprint(answer)"},
     )
 
-    assert response.status_code == 502
-    assert "Cloud sandbox could not run" in response.json()["detail"]
+    assert response.status_code == 200
+    assert response.json()["output"] == "42"
+    assert response.json()["execution"] == "Aarohi restricted Python evaluator"
+    assert "No imports" in response.json()["limitations"]
+
+
+def test_restricted_python_fallback_rejects_imports(monkeypatch):
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
+    response = client.post(
+        "/api/code/run",
+        headers=access_headers(),
+        json={"code": "import os"},
+    )
+
+    assert response.status_code == 400
+    assert "Restricted Python mode" in response.json()["detail"]
 
 
 def test_page_parser_removes_navigation_scripts_and_cookie_text():
