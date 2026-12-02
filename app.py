@@ -716,6 +716,11 @@ def _search_match_score(item, query):
     return matched
 
 
+def _trust_regional_country_context(provider: str, rss_edition=None) -> bool:
+    """Trust country context only for the matching localized Google News RSS feed."""
+    return bool(rss_edition) and provider == "news.google.com"
+
+
 def _valid_search_item(item, query, trust_country_context=False):
     title = str(item.get("title") or "").strip()
     url = str(item.get("href") or item.get("url") or "").strip()
@@ -909,7 +914,7 @@ def _run_web_search_single(query: str, rss_edition=None):
             # Only the country-specific Google News edition provides regional
             # context. DDGS and Bing results must independently match the country;
             # otherwise unrelated global headlines can be mislabeled as local news.
-            trust_regional_context = bool(rss_edition) and provider == "news.google.com"
+            trust_regional_context = _trust_regional_country_context(provider, rss_edition)
             if not _valid_search_item(candidate, query, trust_country_context=trust_regional_context):
                 stats["rejected"] += 1
                 continue
