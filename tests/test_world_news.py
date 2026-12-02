@@ -195,3 +195,41 @@ def test_research_api_preserves_publisher_metadata(monkeypatch):
 
     assert response.status_code == 200
     assert response.json()["results"][0]["publisher"] == "Example News"
+
+
+def test_world_news_deduplicates_syndicated_article_urls(monkeypatch):
+    targets = aarohi._WORLD_NEWS_TARGETS[:3]
+    shared_url = "https://publisher.example/shared-story"
+
+    def fake_search(query, rss_edition=None):
+        country = query.split(" latest news", 1)[0]
+        if country == targets[0][0]:
+            return [
+                {"title": "Shared international story", "href": shared_url,
+                 "published_at": "2026-11-27T08:00:00+00:00"},
+                {"title": f"{country} local story",
+                 "href": f"https://publisher.example/{country.lower()}/local",
+                 "published_at": "2026-11-27T07:00:00+00:00"},
+            ]
+        if country == targets[1][0]:
+            return [
+                {"title": "Shared international story", "href": shared_url,
+                 "published_at": "2026-11-27T08:00:00+00:00"},
+                {"title": f"{country} local story",
+                 "href": f"https://publisher.example/{country.lower()}/local",
+                 "published_at": "2026-11-27T07:00:00+00:00"},
+            ]
+        return [{"title": f"{country} local story",
+                 "href": f"https://publisher.example/{country.lower()}/local",
+                 "published_at": "2026-11-27T07:00:00+00:00"}]
+
+    monkeypatch.setattr(aarohi, "_WORLD_NEWS_TARGETS", targets)
+    monkeypatch.setattr(aarohi, "_run_web_search_single", fake_search)
+
+    results = aarohi.run_web_search(WORLD_NEWS_QUERY)
+
+    urls = [item["href"] for item in results]
+    assert len(urls) == len(set(urls)) == 3
+    assert results[0]["country_query"] == targets[0][0]
+    assert results[1]["country_query"] == targets[1][0]
+    assert results[1]["href"] != shared_url
