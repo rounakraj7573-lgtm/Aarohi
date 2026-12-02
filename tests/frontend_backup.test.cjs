@@ -207,3 +207,32 @@ test("browser-local workspace CRUD validates and verifies saved content", async 
     /Maximum size is 16 KB/
   );
 });
+
+
+const routeStart = appSource.indexOf("function chooseRoute(message)");
+const routeEnd = appSource.indexOf("\nasync function postJson", routeStart);
+assert.ok(routeStart >= 0 && routeEnd > routeStart, "message routing function must remain available");
+const routeContext = {};
+vm.runInNewContext(appSource.slice(routeStart, routeEnd) + "\nglobalThis.chooseRoute = chooseRoute;", routeContext);
+
+test("ordinary explanatory and how-to questions stay in chat", () => {
+  for (const prompt of [
+    "What is a search engine?",
+    "How do I build a website?",
+    "Explain how to create a database.",
+    "What does a project manager plan?"
+  ]) {
+    assert.equal(routeContext.chooseRoute(prompt), "chat", prompt);
+  }
+});
+
+test("explicit research and action requests use the agent", () => {
+  for (const prompt of [
+    "Search for recent AI chip news.",
+    "Find information about the Philippines typhoon.",
+    "Build a portfolio website for me.",
+    "Can you create a study planner?"
+  ]) {
+    assert.equal(routeContext.chooseRoute(prompt), "agent", prompt);
+  }
+});
