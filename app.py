@@ -484,17 +484,22 @@ class _PageTextParser(HTMLParser):
         super().__init__()
         self.title = []
         self.parts = []
+        self.semantic_parts = []
         self.in_title = False
         self.skip_depth = 0
+        self.semantic_depth = 0
         self.skip_stack = []
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
         attr_map = {str(k).lower(): str(v or "") for k, v in attrs}
         label = attr_map.get("id", "") + " " + attr_map.get("class", "")
         excluded = tag in self.SKIP_TAGS or bool(self.SKIP_WORDS.search(label))
-        self.skip_stack.append((tag, excluded))
+        semantic = tag in {"main", "article"}
+        self.skip_stack.append((tag, excluded, semantic))
         if excluded:
             self.skip_depth += 1
+        if semantic:
+            self.semantic_depth += 1
         if tag == "title":
             self.in_title = True
     def handle_endtag(self, tag):
@@ -505,7 +510,8 @@ class _PageTextParser(HTMLParser):
             if self.skip_stack[index][0] == tag:
                 popped = self.skip_stack[index:]
                 self.skip_stack = self.skip_stack[:index]
-                self.skip_depth = max(0, self.skip_depth - sum(1 for _, excluded in popped if excluded))
+                self.skip_depth = max(0, self.skip_depth - sum(1 for _, excluded, _ in popped if excluded))
+                self.semantic_depth = max(0, self.semantic_depth - sum(1 for _, _, semantic in popped if semantic))
                 break
     def handle_data(self, data):
         value = " ".join(data.split())
@@ -515,6 +521,8 @@ class _PageTextParser(HTMLParser):
             self.title.append(value)
         if not self.skip_depth:
             self.parts.append(value)
+            if self.semantic_depth:
+                self.semantic_parts.append(value)
 
 
 def _validate_public_http_url(raw_url: str):
@@ -610,7 +618,10 @@ def fetch_public_website(raw_url: str):
             raise ValueError("The website could not be opened after redirects.")
     parser = _PageTextParser()
     parser.feed(b"".join(chunks).decode(encoding, errors="replace"))
-    content = " ".join(parser.parts)[:10000]
+    # Prefer semantic article/main content when present; retain the full
+    # visible-text fallback for older pages that do not use semantic landmarks.
+    semantic_content = " ".join(parser.semantic_parts)
+    content = (semantic_content if len(semantic_content) >= 80 else " ".join(parser.parts))[:10000]
     if len(content) < 80:
         raise ValueError("The webpage did not provide enough readable text.")
     return {"url": final_url, "title": " ".join(parser.title)[:240], "content": content, "characters_read": len(content)}
