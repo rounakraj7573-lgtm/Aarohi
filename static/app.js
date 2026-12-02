@@ -546,9 +546,10 @@ async function checkHealth() {
     if (!response.ok) throw new Error("offline");
     const data = await response.json();
     const count = Number(data.configured_provider_count || 0);
-    const pythonReady = Boolean(data.python_runner_configured);
+    const pythonMode = data.python_mode || (data.python_runner_configured ? "isolated_cloud" : "restricted_zero_cost");
+    const pythonLabel = pythonMode === "isolated_cloud" ? "Cloud Python ready" : "Restricted Python";
     statusLabel.textContent = (count ? "Online · " + count + " model(s)" : "Online · model setup needed") +
-      (pythonReady ? " · Cloud Python ready" : " · Python setup needed");
+      " · " + pythonLabel;
     statusDot.classList.add("ok");
   } catch {
     statusLabel.textContent = "Server status unavailable";
@@ -734,7 +735,10 @@ async function sendMessage(text) {
     } else if (route === "code") {
       const code = extractPython(message);
       const data = await postJson("/api/code/run", { code });
-      reply = "Code output:\n" + String(data.output || "") + (data.error ? "\n\nError:\n" + String(data.error) : "");
+      reply = "Code output:\n" + String(data.output || "") +
+        (data.error ? "\n\nError:\n" + String(data.error) : "") +
+        (data.execution ? "\n\nExecution: " + String(data.execution) : "") +
+        (data.limitations ? "\n\nLimitations: " + String(data.limitations) : "");
     } else {
       const context = history.concat({ role: "user", content: message }).slice(-19);
       const data = await postJson("/api/chat", { messages: context, provider: providerSelect.value, memory: savedMemory });
