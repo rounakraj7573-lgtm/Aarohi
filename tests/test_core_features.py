@@ -505,3 +505,19 @@ def test_website_reader_accepts_xhtml_content_type(monkeypatch):
     page = aarohi.fetch_public_website("https://example.com/article")
     assert page["title"] == "XHTML article"
     assert "Important XHTML content" in page["content"]
+
+
+def test_website_reader_prefers_semantic_article_content():
+    parser = aarohi._PageTextParser()
+    parser.feed(
+        "<html><body><aside>Sidebar recommendation content that should not win.</aside>"
+        "<main><article><h1>Primary article headline</h1>"
+        "<p>" + ("Primary article body text. " * 8) + "</p></article></main>"
+        "<div>Additional page chrome outside the article.</div></body></html>"
+    )
+    semantic = " ".join(parser.semantic_parts)
+    visible = " ".join(parser.parts)
+    selected = semantic if len(semantic) >= 80 else visible
+    assert "Primary article headline" in selected
+    assert "Sidebar recommendation content" not in selected
+    assert "Additional page chrome" not in selected
