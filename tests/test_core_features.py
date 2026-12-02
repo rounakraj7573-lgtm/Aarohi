@@ -270,6 +270,8 @@ def test_frontend_chat_backup_keeps_local_fallback_and_supports_cloud_sync():
     assert 'localStorage.setItem(CHAT_STORE_KEY' in frontend
     assert 'localStorage.getItem("aarohi_saved_memory")' in frontend
     assert 'fetch(API_BASE + "/api/profile"' in frontend
+    assert 'python_mode === "isolated_cloud" ? "Cloud Python ready" : "Restricted Python"' in frontend
+    assert 'data.limitations ? "\\n\\nLimitations: "' in frontend
     assert "function loadCloudProfile()" in frontend
     assert "function syncCloudProfile()" in frontend
 
@@ -399,11 +401,14 @@ def test_workspace_routes_use_durable_database_when_configured(monkeypatch):
     assert "cross_device_workspace_12345" not in stored or not stored["cross_device_workspace_12345"]
 
 
-def test_health_reports_cloud_workspace_configuration(monkeypatch):
+def test_health_reports_cloud_workspace_and_python_modes(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
+    monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["workspace_storage"] == "postgresql_configured"
+    assert response.json()["python_runner_configured"] is False
+    assert response.json()["python_mode"] == "restricted_zero_cost"
 
 
 def test_cloud_profile_routes_round_trip_memory_and_chat_history(monkeypatch):
