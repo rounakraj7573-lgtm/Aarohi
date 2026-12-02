@@ -536,3 +536,53 @@ def test_website_reader_void_tags_do_not_break_article_scope():
     assert "Readable article sentence" in semantic
     assert "Nested article section" in semantic
     assert "Sidebar stays excluded" not in semantic
+
+
+def test_public_github_reader_reads_text_file_without_auth(monkeypatch):
+    class FakeResponse:
+        def __init__(self, payload, status_code=200):
+            self._payload = payload
+            self.status_code = status_code
+
+        def json(self):
+            return self._payload
+
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError("HTTP error")
+
+    class FakeClient:
+        def __init__(self, **kwargs):
+            self.calls = []
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url, headers=None):
+            self.calls.append(url)
+            if url == "https://api.github.com/repos/octo/repo":
+                return FakeResponse({
+                    "full_name": "octo/repo", "description": "Example repository",
+                    "default_branch": "main", "stargazers_count": 12,
+                    "html_url": "https://github.com/octo/repo",
+                })
+            return FakeResponse({
+                "type": "file", "path": "README.md", "size": 5,
+                "content": "SGVsbG8=", "html_url": "https://github.com/octo/repo/blob/main/README.md",
+            })
+
+    monkeypatch.setattr(aarohi.httpx, "Client", FakeClient)
+    result = aarohi.fetch_public_github("https://github.com/octo/repo/blob/main/README.md")
+
+    assert result["tool"] == "github_reader"
+    assert result["repository"] == "octo/repo"
+    assert result["kind"] == "file"
+    assert result["content"] == "Hello"
+
+
+def test_public_github_reader_rejects_non_github_hosts():
+    with pytest.raises(ValueError, match="Only public"):
+        aarohi.fetch_public_github("https://github.evil.example/octo/repo")
