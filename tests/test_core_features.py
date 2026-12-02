@@ -270,7 +270,7 @@ def test_frontend_chat_backup_keeps_local_fallback_and_supports_cloud_sync():
     assert 'localStorage.setItem(CHAT_STORE_KEY' in frontend
     assert 'localStorage.getItem("aarohi_saved_memory")' in frontend
     assert 'fetch(API_BASE + "/api/profile"' in frontend
-    assert 'python_mode === "isolated_cloud" ? "Cloud Python ready" : "Restricted Python"' in frontend
+    assert 'const pythonLabel = pythonMode === "isolated_cloud" ? "Cloud Python ready" : "Restricted Python"' in frontend
     assert 'data.limitations ? "\\n\\nLimitations: "' in frontend
     assert "function loadCloudProfile()" in frontend
     assert "function syncCloudProfile()" in frontend
