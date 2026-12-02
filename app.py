@@ -12,7 +12,7 @@ from email.utils import parsedate_to_datetime
 import httpx
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
-from urllib.parse import urlparse, urljoin, unquote
+from urllib.parse import urlparse, urljoin, unquote, quote
 from collections import defaultdict, deque
 from typing import Literal
 
@@ -1378,6 +1378,76 @@ def safe_calculate(expression: str):
     return evaluate(tree)
 
 
+def fetch_public_github(raw_url: str) -> dict:
+    """Read public GitHub repository metadata, directories, or text files only."""
+    parsed = urlparse(raw_url)
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() != "github.com" or parsed.username or parsed.password:
+        raise ValueError("Only public https://github.com repository URLs are supported.")
+    parts = [unquote(part) for part in parsed.path.strip("/").split("/") if part]
+    if len(parts) < 2 or any(part in (".", "..") or "/" in part for part in parts):
+        raise ValueError("Use a GitHub URL in the form github.com/owner/repository.")
+    owner, repo_name = parts[0], parts[1].removesuffix(".git")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", owner) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,100}", repo_name):
+        raise ValueError("Invalid GitHub owner or repository name.")
+    ref = ""
+    path_parts = []
+    if len(parts) >= 4 and parts[2] in ("tree", "blob"):
+        ref = parts[3]
+        path_parts = parts[4:]
+    elif len(parts) > 2:
+        raise ValueError("For a file or folder URL, use the GitHub tree or blob URL format.")
+    api_base = "https://api.github.com/repos/" + quote(owner, safe="") + "/" + quote(repo_name, safe="")
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "Aarohi-public-repository-reader", "X-GitHub-Api-Version": "2022-11-28"}
+    with httpx.Client(timeout=12, follow_redirects=False, headers=headers) as client:
+        metadata_response = client.get(api_base)
+        if metadata_response.status_code == 404:
+            raise ValueError("Public GitHub repository was not found.")
+        if metadata_response.status_code == 403:
+            raise ValueError("GitHub public API rate limit reached; retry later.")
+        metadata_response.raise_for_status()
+        metadata = metadata_response.json()
+        result = {
+            "tool": "github_reader",
+            "repository": metadata.get("full_name", owner + "/" + repo_name),
+            "description": str(metadata.get("description") or "")[:500],
+            "default_branch": metadata.get("default_branch") or "main",
+            "stars": metadata.get("stargazers_count", 0),
+            "visibility": "public",
+            "url": metadata.get("html_url") or "https://github.com/" + owner + "/" + repo_name,
+        }
+        selected_ref = ref or result["default_branch"]
+        api_path = "/contents" + ("/" + quote("/".join(path_parts), safe="/") if path_parts else "")
+        contents_url = api_base + api_path + "?ref=" + quote(selected_ref, safe="")
+        response = client.get(contents_url, headers=headers)
+        if response.status_code == 404:
+            raise ValueError("The requested branch, folder, or file was not found.")
+        if response.status_code == 403:
+            raise ValueError("GitHub public API rate limit reached; retry later.")
+        response.raise_for_status()
+        data = response.json()
+        if isinstance(data, list):
+            result["kind"] = "directory"
+            result["path"] = "/".join(path_parts) or "/"
+            result["entries"] = [
+                {"name": str(item.get("name") or "")[:160], "type": item.get("type"),
+                 "path": str(item.get("path") or "")[:500], "url": item.get("html_url")}
+                for item in data[:40]
+                if item.get("type") in ("file", "dir")
+            ]
+            result["truncated"] = len(data) > 40
+        else:
+            if data.get("type") != "file":
+                raise ValueError("The selected GitHub path is not a file or directory.")
+            if int(data.get("size") or 0) > 80_000:
+                raise ValueError("File is larger than the 80 KB read limit.")
+            import base64
+            encoded = data.get("content") or ""
+            content = base64.b64decode(encoded).decode("utf-8", errors="replace")
+            result.update({"kind": "file", "path": data.get("path"), "content": content[:12000],
+                           "truncated": len(content) > 12000})
+        return result
+
+
 @app.post("/api/agent")
 async def run_agent(payload: AgentRequest, request: Request):
     require_access(request)
@@ -1400,6 +1470,17 @@ async def run_agent(payload: AgentRequest, request: Request):
 
     task = payload.task.strip()
     tool_results = []
+    # Public GitHub repository reader: read-only, restricted to github.com URLs.
+    github_url_match = re.search(r"https://github\\.com/[^\\s<>\\"']+", task, re.I)
+    if github_url_match:
+        try:
+            github_data = await asyncio.wait_for(
+                asyncio.to_thread(fetch_public_github, github_url_match.group(0).rstrip(".,)")),
+                timeout=18,
+            )
+            tool_results.append(github_data)
+        except Exception as exc:
+            tool_results.append({"tool": "github_reader", "error": str(exc)[:220]})
     # Tool 1: detect both raw expressions and common natural-language calculations.
     expression = task.strip()
     natural_math = re.search(
@@ -1499,7 +1580,7 @@ async def run_agent(payload: AgentRequest, request: Request):
 
     system = (
         "You are Aarohi, an AI agent. First identify the user's goal, then use every relevant available tool result before answering. "
-        "Available tools in this beta: safe calculator, public webpage reader, and web search. A task may use more than one tool in sequence. Never claim to have used a tool if no result is supplied. If the user asks what is remembered, report the actual saved memory accurately. "
+        "Available tools in this beta: safe calculator, public webpage reader, web search, and read-only public GitHub repository reader. GitHub reader supports repository, folder, and text-file URLs on github.com; it cannot edit, commit, or access private repositories. A task may use more than one tool in sequence. Never claim to have used a tool if no result is supplied. If the user asks what is remembered, report the actual saved memory accurately. "
         "If no tool was needed, answer normally. If search results or webpage content are supplied, summarize only that evidence and cite its URL inline as a plain link. For website_reader-only tasks, use strictly the extracted page content: do not add general facts, feature claims, app/offline details, reliability claims, or statements not present in that content; if the page content does not support a requested detail, say it was not found in the page. If a tool fails, state the limitation clearly; never guess from a URL name. "
         "Never execute code, access accounts, send messages, purchase items, or change external systems. "
         "Current server date/time (UTC): " + datetime.now(timezone.utc).isoformat() + ". "
