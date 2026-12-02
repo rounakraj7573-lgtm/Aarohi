@@ -194,6 +194,19 @@ test("storage failure rolls back backup sections and keeps UI state unchanged", 
   assert.equal(harness.sandbox.sessions[0].id, "existing");
 });
 
+test("workspace parser accepts natural read download and delete phrasing", () => {
+  const harness = createHarness();
+  assert.deepEqual(harness.api.parseWorkspaceCommand("Read the file notes.txt"), {
+    method: "READ", name: "notes.txt"
+  });
+  assert.deepEqual(harness.api.parseWorkspaceCommand("Download the file notes.txt"), {
+    method: "DOWNLOAD", name: "notes.txt"
+  });
+  assert.deepEqual(harness.api.parseWorkspaceCommand("Delete the file notes.txt"), {
+    method: "DELETE", name: "notes.txt"
+  });
+});
+
 test("browser-local workspace CRUD validates and verifies saved content", async () => {
   const harness = createHarness();
   const command = harness.api.parseWorkspaceCommand("Create file notes.txt: Aarohi workspace test");
