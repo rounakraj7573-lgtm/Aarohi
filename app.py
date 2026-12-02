@@ -1457,6 +1457,7 @@ async def run_agent(payload: AgentRequest, request: Request):
             cleaned = [
                 {"title": str(x.get("title") or "")[:180], "url": str(x.get("href") or x.get("url") or ""),
                  "snippet": str(x.get("body") or "")[:500], "published_at": x.get("published_at"),
+                 "publisher": str(x.get("publisher") or "")[:160],
                  "source_provider": x.get("source_provider"),
                  "country_query": x.get("country_query"),
                  "continent_query": x.get("continent_query")}
