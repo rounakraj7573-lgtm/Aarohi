@@ -9,7 +9,7 @@ Aarohi is a cloud-first AI assistant. The Android phone/browser runs the interfa
 - **AI providers:** provider registry supports Gemini, Groq, OpenAI, OpenRouter, Cohere, Together AI (Llama hosting), Anthropic, DeepSeek, Mistral and custom OpenAI-compatible endpoints. Only IDs in `ALLOWED_PROVIDERS` with a configured API key and model ID appear in the app.
 - **Web research:** DDGS, GDELT, Bing/Google News RSS, plus a Wikipedia fallback for non-time-sensitive background research; live news may still be unavailable if public sources rate-limit or block requests.
 - **Agent tools:** calculator, public webpage reader and web search. Website content is untrusted input and is not treated as instructions.
-- **Python:** `/api/code/run` uses Tensorlake's isolated cloud sandbox when `TENSORLAKE_API_KEY` is configured. It requests no guest internet access or public ports, limits each Python process to 20 seconds, and allows one active run at a time in Aarohi. The Tensorlake Free plan currently lists one concurrent sandbox, 1 vCPU, 1 GB RAM, and up to 2 hours per sandbox session; availability and limits can change.
+- **Python:** `/api/code/run` uses Tensorlake's isolated cloud sandbox when `TENSORLAKE_API_KEY` is configured. It requests no guest internet access or public ports, limits each Python process to 20 seconds, and allows one active run at a time in Aarohi. If no sandbox key is configured, it falls back to a restricted, zero-cost AST evaluator for basic expressions and print statements only; it does not support imports, loops, functions, packages, filesystem or internet access. The fallback is labeled in the API response and is not full Python.
 - **Workspace files in the web UI:** browser-local by default, with a 10-file, 16 KB per-file, and 64 KB total limit. When `DATABASE_URL` is configured, commands use durable PostgreSQL storage and verify cloud saves by reading them back. Version-2 backups include the workspace snapshot and its random workspace ID; restoring that backup on another device reconnects to the same cloud namespace. Older backups without workspace identity preserve the current workspace.
 - **Backend workspace API:** when `DATABASE_URL` is configured, workspace CRUD uses PostgreSQL with a 10-file, 16 KB per-file, and 64 KB total limit; the browser's random workspace ID is the namespace, and version-2 backups carry that ID for cross-device restoration. Local browser files are migrated into cloud storage by adding missing filenames only; existing cloud files are never overwritten. Without `DATABASE_URL`, the app explicitly uses temporary in-memory API storage and browser-local files. The database is optional and must be provisioned by the owner. Render's free Postgres availability and retention limits must be checked before relying on it for permanent storage; no paid database is required or automatically created.
 - **Chat history and saved memory:** stored locally first for offline resilience. When `DATABASE_URL` is configured, the frontend loads and syncs saved memory plus up to 30 chat sessions through authenticated `/api/profile` endpoints. The backend stores the profile in PostgreSQL with a 256 KB aggregate limit and per-message size bounds. If the database is not configured or sync fails, local memory and export/import backups remain available; the UI does not claim cloud sync is active. Export creates a readable HTML archive containing restorable chat, memory, and workspace data; import accepts HTML archives and older JSON backups.
@@ -24,7 +24,7 @@ Required for the private beta:
 - `CORS_ORIGINS` — exact frontend origin, e.g. `https://aarohi-home.onrender.com`.
 - `ALLOWED_PROVIDERS` — explicit provider allowlist.
 - For each enabled provider, its API key and exact model ID (for example `GEMINI_API_KEY` + `GEMINI_MODEL`).
-- `TENSORLAKE_API_KEY` — required for isolated cloud Python execution.
+- `TENSORLAKE_API_KEY` — optional; enables isolated full Python execution. Without it, only the restricted evaluator is available.
 
 Optional limits:
 - `RATE_LIMIT_PER_MINUTE` (default 8 per client).
@@ -54,9 +54,9 @@ Backend is a Docker web service; frontend is a static site. Add secrets through 
 ## Known limitations / final verification
 
 - No full end-to-end test has yet been completed for all providers, web research, agent tools, Tensorlake execution, workspace CRUD, chat backup/restore, or real Android UI interactions.
-- Python package availability inside the sandbox has not been verified; do not assume NumPy, Matplotlib, or every PyPI package is installed.
-- Workspace files are browser-local, not durable cloud-synced storage. The unused backend workspace API is temporary in-memory storage.
-- Chat, memory and workspace data are browser-local until exported; cloud sync and cross-device restore need a genuinely durable zero-cost storage service.
-- Public search sources can fail or return irrelevant results.
+- Full Python sandbox execution and package availability (including NumPy and Matplotlib) are not verified until a valid Tensorlake key is configured and a real cloud run succeeds. The no-key fallback is deliberately restricted.
+- Workspace files, chat history and memory use browser-local storage by default. PostgreSQL cloud storage/sync activates only when a durable database URL is configured; the current Render workspace has no database attached, so cross-device persistence is not active.
+- GitHub repository reading/editing/committing is not yet integrated into Aarohi's own backend agent. The public repository used to develop Aarohi is managed separately.
+- Public search sources can fail, rate-limit, omit publication dates, or return irrelevant results; Aarohi must report insufficient evidence instead of inventing articles.
 - Free-tier quotas and model pricing can change; review them before use.
 - Complete one combined verification pass before calling the project production-ready.
