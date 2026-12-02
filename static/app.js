@@ -668,7 +668,11 @@ function chooseRoute(message) {
     contextualNewsIntent ||
     /(?:आज की खबर|ताज़ा खबर|आज का मौसम)/i.test(text);
   const mathIntent = /\b(calculate|compute|calculator|solve|multiply|divide|add|subtract)\b|[×÷]/i.test(text);
-  const actionIntent = /\b(build|create|make|design|plan|develop|analyze|analyse|investigate|execute|automate|fix|debug|deploy|write code|generate)\b/i.test(text);
+  const actionVerb = "(?:build|create|make|design|plan|develop|analyze|analyse|investigate|execute|automate|fix|debug|deploy|write code|generate)";
+  const actionIntent =
+    new RegExp("^\\s*(?:please\\s+)?" + actionVerb + "\\b", "i").test(text) ||
+    new RegExp("\\b(?:can|could|would)\\s+you\\s+(?:please\\s+)?" + actionVerb + "\\b", "i").test(text) ||
+    new RegExp("^\\s*help\\s+me\\s+" + actionVerb + "\\b", "i").test(text);
   if (explicitPython || codeLike) return "code";
   if (hasUrl || webIntent || mathIntent || actionIntent) return "agent";
   return "chat";
