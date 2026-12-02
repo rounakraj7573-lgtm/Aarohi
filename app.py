@@ -1241,14 +1241,22 @@ def run_web_search(query: str):
         with ThreadPoolExecutor(max_workers=min(len(_WORLD_NEWS_TARGETS), 12)) as pool:
             groups = list(pool.map(search_country, _WORLD_NEWS_TARGETS))
         output = []
+        seen_article_urls = set()
         for (country, continent, _edition), group in zip(_WORLD_NEWS_TARGETS, groups):
-            if not group:
-                continue
-            item = dict(group[0])
-            item["country_query"] = country
-            item["continent_query"] = continent
-            output.append(item)
-        # Return fewer than ten rather than padding with duplicate-country news.
+            # A syndicated story can appear in several regional editions. Keep
+            # each publisher article once and select the next valid story for
+            # that country rather than labeling the same URL as multiple countries.
+            for candidate in group:
+                item = dict(candidate)
+                url = str(item.get("href") or item.get("url") or "").strip()
+                if not url or url in seen_article_urls:
+                    continue
+                seen_article_urls.add(url)
+                item["country_query"] = country
+                item["continent_query"] = continent
+                output.append(item)
+                break
+        # Return fewer than ten rather than padding with duplicate articles.
         return output[:10]
     queries = _split_country_queries(query)
     if len(queries) == 1:
