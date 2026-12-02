@@ -641,9 +641,32 @@ function handleLocalCommand(message) {
 function chooseRoute(message) {
   const text = message.trim();
   const hasUrl = /https?:\/\/|www\./i.test(text);
-  const explicitPython = /^\s*(?:please\s+)?(?:run|execute)\s+(?:the\s+)?(?:python|phyton)\b|^\s*```python/i.test(text);
+  const explicitPython = /^\s*(?:please\s+)?(?:run|execute)\s+(?:the\s+)?(?:python|phyton)\b|^\s*(?:\x60){3}python/i.test(text);
   const codeLike = /(^|\n)\s*(print\s*\(|def\s+\w+|class\s+\w+|for\s+\w+\s+in\s|while\s|import\s+\w+|from\s+\w+\s+import|[A-Za-z_]\w*\s*=)/m.test(text);
-  const webIntent = /\b(search|browse|website|web|internet|online|latest|today|current|recent|news|research|sources?|compare online|look\s*up|find\s+out|find\s+(information|info|details|facts|sources?))\b|खोज|वेबसाइट|ताज़ा|आज की खबर|ढूंढ|खोजो/i.test(text);
+  // Conceptual questions about search engines/web search are ordinary chat, not
+  // requests to browse. Do not treat isolated words such as "web" or "research"
+  // as an instruction to invoke the research agent.
+  const searchConceptQuestion =
+    /^(?:what\s+(?:is|are)|define|explain|how\s+(?:does|do)|meaning\s+of)\b.{0,80}\bsearch[\s-]+engines?\b/i.test(text) ||
+    /^\s*search[\s-]+engines?\s+(?:kya|kaise|are|is|work|works|mean|means|index|optimization)\b/i.test(text);
+  const explicitResearchIntent = !searchConceptQuestion && (
+    /^\s*(?:please\s+)?(?:search(?:\s+(?:for|the web|the internet|online))?|browse(?:\s+(?:the web|the internet|online))?|look\s*up|find\s+(?:out|information|info|details|facts|sources?)|research|investigate|compare\s+online)\b/i.test(text) ||
+    /\b(?:can|could|would)\s+you\s+(?:please\s+)?(?:search|browse|look\s*up|find\s+(?:out|information|info|details|facts|sources?)|research|investigate)\b/i.test(text) ||
+    /\b(?:do|conduct|perform)\s+(?:some\s+)?research\s+(?:on|about|into)\b/i.test(text) ||
+    /\bfind\b.{0,60}\b(?:news|articles?|stories|sources?)\b/i.test(text) ||
+    /(?:^|\s)(?:खोजो|खोजें|ढूंढो|ढूँढो|पता करो|जानकारी खोजो)/i.test(text)
+  );
+  const timeSensitiveInfo =
+    /\b(?:latest|today(?:'s)?|current(?:ly)?|recent|this week|last week|right now|last \d+ days?|past \d+ days?)\b/i.test(text) &&
+    /\b(?:news|weather|price|prices|status|updates?|version|release|model|models|president|prime minister|election|events?|exchange rates?|forecast|schedule|scores?|results?|time|date|ceo|leader|papers?|studies|publications?)\b/i.test(text);
+  const contextualNewsIntent =
+    /\bnews\s+(?:about|in|from|around)\b/i.test(text) ||
+    /\b(?:show|give|tell)\s+me\s+(?:the\s+)?(?:latest\s+)?news\b/i.test(text);
+  const webIntent =
+    explicitResearchIntent ||
+    timeSensitiveInfo ||
+    contextualNewsIntent ||
+    /(?:आज की खबर|ताज़ा खबर|आज का मौसम)/i.test(text);
   const mathIntent = /\b(calculate|compute|calculator|solve|multiply|divide|add|subtract)\b|[×÷]/i.test(text);
   const actionIntent = /\b(build|create|make|design|plan|develop|analyze|analyse|investigate|execute|automate|fix|debug|deploy|write code|generate)\b/i.test(text);
   if (explicitPython || codeLike) return "code";
