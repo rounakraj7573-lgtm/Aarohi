@@ -172,7 +172,7 @@ def test_python_runner_uses_labeled_restricted_zero_cost_fallback(monkeypatch):
     response = client.post(
         "/api/code/run",
         headers=access_headers(),
-        json={"code": "answer = 6 * 7\\nprint(answer)"},
+        json={"code": "answer = 6 * 7\nprint(answer)"},
     )
 
     assert response.status_code == 200
