@@ -465,6 +465,7 @@ async def health():
         "status": "ok", "app": "Aarohi AI",
         "model_configured": bool(providers), "configured_provider_count": len(providers),
         "python_runner_configured": bool(os.getenv("TENSORLAKE_API_KEY", "").strip()),
+        "python_mode": "isolated_cloud" if os.getenv("TENSORLAKE_API_KEY", "").strip() else "restricted_zero_cost",
         "workspace_storage": "postgresql_configured" if _workspace_database_url() else "temporary_memory",
     }
 
