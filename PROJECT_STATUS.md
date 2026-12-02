@@ -10,8 +10,8 @@ Status meanings:
 
 | Area | Status | Evidence and remaining work |
 |---|---|---|
-| Backend deployment | VERIFIED | Render reports latest main revision `7897a9b` live on 2026-12-02. Build and deploy succeeded; Uvicorn startup completed, Render recorded `HEAD /` 200 plus `GET /` 200, and the service reported live. |
-| Frontend deployment | VERIFIED | Render reports static-site deploy for latest main revision `7897a9b` live on 2026-12-02. Real browser and Android interaction testing is still outstanding. |
+| Backend deployment | VERIFIED | Render reports latest main revision `9185b0e` live on 2026-12-02. This is a tracker-only commit; application code revision `7897a9b` was separately deployed successfully. Uvicorn startup completed, Render recorded `HEAD /` 200 plus `GET /` 200, and the service reported live. |
+| Frontend deployment | VERIFIED | Render reports static-site deploy for latest main revision `9185b0e` live on 2026-12-02. This is a tracker-only commit; application code revision `7897a9b` was separately deployed successfully. Real browser and Android interaction testing is still outstanding. |
 | Backend health | PARTIAL | CI TestClient `/api/health` passes and the route is public; latest Render logs on 2026-12-02 show application startup complete, Uvicorn listening on port 10000, and root `HEAD /` plus `GET /` 200. External curl/web fetches of `/api/health` and the frontend root failed DNS resolution in this audit runtime. Render's configured healthCheckPath remains empty, so the live external health endpoint is not independently verified. |
 | Frontend/mobile UI | PARTIAL | JavaScript syntax, mobile viewport/safe-area/reduced-motion source checks, and 4 executable frontend routing behavior tests pass. No real Android/browser interaction session or accessibility audit yet. |
 | AI providers | PARTIAL | Provider allowlist/configuration checks and mocked provider chat tests pass. Live provider responses, current free quotas, and provider-specific failure/retry behavior are not verified. No paid calls were made. |
@@ -84,7 +84,7 @@ Status meanings:
 - Render backend service remains on the Free plan. No secrets or environment variables were changed, no paid dependency was added, and no paid provider or sandbox call was made.
 - External HTTP probes of https://aarohi-rbub.onrender.com/api/health and https://aarohi-home.onrender.com failed DNS resolution from this audit runtime. The health endpoint passes TestClient tests, but a live external response is not claimed. Render's configured healthCheckPath is empty. No live user request appeared in the inspected post-deploy request logs.
 - No live global-news query, live AI-provider response, website fetch, or Python sandbox execution was performed. Those features remain PARTIAL or NOT TESTED; no provider free quota or sandbox allowance is assumed.
-- Current main code commit: 7897a9bac2bc31709cc7e99ea1350211c24e45a4. This tracker update is a documentation-only follow-up commit; Render auto-deploy is enabled and may redeploy the same tested application code.
+- Application code commit: 7897a9bac2bc31709cc7e99ea1350211c24e45a4. Documentation-only tracker commit: 9185b0eb4cc71f6079267d527bb9dfe5fb23ea9f. Tracker commit CI run #46803273394 passed, and both Render services deployed that tracker commit successfully.
 
 
 ## Zero-cost guardrails
