@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-12-01  
-Code revision under audit: `6209830123949130a6508f7ce45f7cc4fcb2c2dc`
+Last audited: 2026-12-02  
+Code revision under audit: `7897a9bac2bc31709cc7e99ea1350211c24e45a4`
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -10,10 +10,10 @@ Status meanings:
 
 | Area | Status | Evidence and remaining work |
 |---|---|---|
-| Backend deployment | VERIFIED | Render reports latest main revision `b665c7c` live on 2026-12-01. Build and deploy succeeded; Uvicorn startup completed and Render recorded `HEAD /` 200 plus `GET /` 200. |
-| Frontend deployment | VERIFIED | Render reports static-site deploy for latest main revision `b665c7c` live on 2026-12-01. Real browser and Android interaction testing is still outstanding. |
-| Backend health | PARTIAL | CI TestClient `/api/health` and homepage checks pass; latest Render deployment logs on 2026-12-01 show root `HEAD /` and `GET /` 200. Direct public `/api/health` and frontend URL fetches were blocked by this audit runtime, and no request logs followed deployment; the live health endpoint is not independently verified. Render's configured healthCheckPath is empty. |
-| Frontend/mobile UI | PARTIAL | JavaScript syntax and mobile viewport/safe-area/reduced-motion source checks pass. No real Android/browser interaction session or accessibility audit yet. |
+| Backend deployment | VERIFIED | Render reports latest main revision `7897a9b` live on 2026-12-02. Build and deploy succeeded; Uvicorn startup completed, Render recorded `HEAD /` 200 plus `GET /` 200, and the service reported live. |
+| Frontend deployment | VERIFIED | Render reports static-site deploy for latest main revision `7897a9b` live on 2026-12-02. Real browser and Android interaction testing is still outstanding. |
+| Backend health | PARTIAL | CI TestClient `/api/health` passes and the route is public; latest Render logs on 2026-12-02 show application startup complete, Uvicorn listening on port 10000, and root `HEAD /` plus `GET /` 200. External curl/web fetches of `/api/health` and the frontend root failed DNS resolution in this audit runtime. Render's configured healthCheckPath remains empty, so the live external health endpoint is not independently verified. |
+| Frontend/mobile UI | PARTIAL | JavaScript syntax, mobile viewport/safe-area/reduced-motion source checks, and 4 executable frontend routing behavior tests pass. No real Android/browser interaction session or accessibility audit yet. |
 | AI providers | PARTIAL | Provider allowlist/configuration checks and mocked provider chat tests pass. Live provider responses, current free quotas, and provider-specific failure/retry behavior are not verified. No paid calls were made. |
 | Chat | PARTIAL | Chat route and Aarohi identity behavior have mocked tests. A live model conversation has not been verified in this audit. |
 | Web research and recent news | PARTIAL | Broad world-news mode queries 12 named countries across six continent buckets using local Google News editions plus Bing RSS/DDGS, carries the user's explicit subject into each country query, and requires topic matches when a topic is supplied. A new regression investigation found that the detailed test prompt extracted the common conjunction `or` as its only topic, causing every regional query to require an unrelated `or` match. Added `or` to generic prompt terms and two regression tests: detailed formatting instructions add no subject, while an explicit AI subject is preserved. Targeted Python assertions pass. Live deployed article dates, publisher URLs, and 8-country coverage remain unverified. |
@@ -23,7 +23,7 @@ Status meanings:
 | Chat export/import | PARTIAL | Five Node behavior tests cover HTML export/import round-trip, legacy backup workspace preservation, invalid-data rejection, storage-failure rollback, and workspace CRUD. Actual Android/browser file-picker and download interaction remains unverified. |
 | Access, CORS, rate limits, SSRF and security | PARTIAL | Access-code enforcement, CORS preflight, rate limits, filename validation, public-URL checks and redirect-hop validation have automated coverage. This is not a security certification; DNS rebinding and broader abuse cases still need review. |
 | Performance and error handling | PARTIAL | Timeouts, bounded concurrency, rate limits and error responses have source/tests. Recent-news requests skip GDELT because its seen timestamp is not a verified publisher date. Render static-site build logs also show root-level backend dependencies (including LiteLLM and Tensorlake) being installed even though the frontend service has an empty build command and publishes `static`; this appears to be avoidable build work, but no Render service-setting change was made. No load test, latency benchmark, or Android performance measurement yet. |
-| Continuous integration | VERIFIED | GitHub Actions run [#46571874802](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/46571874802) passed on `6209830`: backend compile, frontend JavaScript syntax check, **5 Node frontend behavior tests**, and **67 pytest tests** all succeeded. |
+| Continuous integration | VERIFIED | GitHub Actions run [#46803020479](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/46803020479) passed on `7897a9b`: backend compile, frontend JavaScript syntax check, **10 Node frontend behavior tests**, and **72 pytest tests** all succeeded. |
 
 ## Current audit evidence (2026-11-29)
 
@@ -70,6 +70,22 @@ Status meanings:
 - Render backend and frontend both built and deployed revision `8e3fe6e` successfully. Backend logs show Uvicorn startup complete and Render's root HEAD/GET probes returned 200.
 - Render service configuration reports both services on the Free plan. No secrets were read or changed, no new runtime dependency was added, and no paid API/service was used.
 - A direct public HTTP probe from this audit environment was unavailable; the endpoint response itself was not independently fetched during this run.
+
+## Current audit evidence (2026-12-02)
+
+- Reviewed current main branch, backend/frontend source, test suite, GitHub Actions history, both Render services, deployment events, and application/request logs.
+- The prior main commit 7918289 had a failing CI run #46623739257. Its backend test step reported 72 passed and one failed: a brittle source-string assertion expected two literal backslashes for a JavaScript regex that correctly contains one. The six existing Node frontend backup tests passed.
+- The same review exposed a genuine frontend routing defect in chooseRoute: isolated words such as search, web, internet, research, news, latest, today, current, and recent could send conceptual questions such as “What is a search engine?” and “Explain how web search works” to the research agent.
+- Reworked frontend routing to require an explicit research command or a time-sensitive term paired with a relevant information topic. Added a concept-question exception for search-engine explanations. Preserved direct URL, Python/code, math, and action routing.
+- Added tests/frontend_routing.test.cjs with four executable Node behavior tests covering explicit search commands, conceptual search questions, current/time-sensitive information, and ordinary chat/math/Python/action routing. The tests exercise 27 prompt examples. Removed the brittle Python source-string assertion and changed CI to run every tests/*.test.cjs file.
+- Manually evaluated the exact chooseRoute function against all 27 prompt examples: 27/27 expected routes matched.
+- GitHub Actions run [#46803020479](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/46803020479) passed on code revision 7897a9b: backend compilation, frontend JavaScript syntax, **10 Node tests**, and **72 pytest tests** all passed. Non-blocking Node/punycode and GitHub Actions Node 20 deprecation warnings appeared.
+- Render backend and frontend both deployed revision 7897a9b successfully on 2026-12-02. Backend logs show startup complete, Uvicorn on port 10000, root HEAD / 200, root GET / 200, and a successful live deployment event. Frontend static-site deployment also ended successfully.
+- Render backend service remains on the Free plan. No secrets or environment variables were changed, no paid dependency was added, and no paid provider or sandbox call was made.
+- External HTTP probes of https://aarohi-rbub.onrender.com/api/health and https://aarohi-home.onrender.com failed DNS resolution from this audit runtime. The health endpoint passes TestClient tests, but a live external response is not claimed. Render's configured healthCheckPath is empty. No live user request appeared in the inspected post-deploy request logs.
+- No live global-news query, live AI-provider response, website fetch, or Python sandbox execution was performed. Those features remain PARTIAL or NOT TESTED; no provider free quota or sandbox allowance is assumed.
+- Current main code commit: 7897a9bac2bc31709cc7e99ea1350211c24e45a4. This tracker update is a documentation-only follow-up commit; Render auto-deploy is enabled and may redeploy the same tested application code.
+
 
 ## Zero-cost guardrails
 
