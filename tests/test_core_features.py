@@ -586,3 +586,68 @@ def test_public_github_reader_reads_text_file_without_auth(monkeypatch):
 def test_public_github_reader_rejects_non_github_hosts():
     with pytest.raises(ValueError, match="Only public"):
         aarohi.fetch_public_github("https://github.evil.example/octo/repo")
+
+
+def test_tensorlake_runner_uses_free_isolated_profile_and_cleans_up(monkeypatch):
+    import tensorlake.sandbox as tensorlake_sandbox
+
+    captured = {}
+
+    class FakeSandbox:
+        @classmethod
+        def create(cls, **kwargs):
+            captured["create"] = kwargs
+            return cls()
+
+        def run(self, command, args):
+            captured["command"] = command
+            captured["args"] = args
+            return SimpleNamespace(stdout="42\\n", stderr="", exit_code=0)
+
+        def terminate(self):
+            captured["terminated"] = True
+
+    monkeypatch.setattr(tensorlake_sandbox, "Sandbox", FakeSandbox)
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
+
+    result = aarohi.run_tensorlake_python("print(6 * 7)")
+
+    assert captured["create"]["cpus"] == 1.0
+    assert captured["create"]["memory_mb"] == 1024
+    assert captured["create"]["allow_internet_access"] is False
+    assert captured["command"] == "timeout"
+    assert captured["args"][:3] == ["20s", "python3", "-I"]
+    assert captured["terminated"] is True
+    assert result["output"] == "42\\n"
+    assert result["exit_code"] == 0
+    assert result["limits"]["network"] == "disabled"
+
+
+def test_tensorlake_runner_timeout_still_terminates_sandbox(monkeypatch):
+    import tensorlake.sandbox as tensorlake_sandbox
+
+    captured = {"terminated": False}
+
+    class FakeSandbox:
+        @classmethod
+        def create(cls, **kwargs):
+            return cls()
+
+        def run(self, command, args):
+            return SimpleNamespace(stdout="", stderr="timed out", exit_code=124)
+
+        def terminate(self):
+            captured["terminated"] = True
+
+    monkeypatch.setattr(tensorlake_sandbox, "Sandbox", FakeSandbox)
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
+
+    with pytest.raises(TimeoutError, match="20-second"):
+        aarohi.run_tensorlake_python("while True: pass")
+    assert captured["terminated"] is True
+
+
+def test_tensorlake_runner_requires_server_side_api_key(monkeypatch):
+    monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="TENSORLAKE_API_KEY"):
+        aarohi.run_tensorlake_python("print('hello')")
