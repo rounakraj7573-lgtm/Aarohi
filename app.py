@@ -1693,32 +1693,40 @@ def run_safe_python(source: str):
 def run_tensorlake_python(source: str):
     api_key = os.getenv("TENSORLAKE_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError("Cloud code execution is not configured. Add TENSORLAKE_API_KEY in the backend environment.")
+        raise RuntimeError("Tensorlake free sandbox is not connected. Set TENSORLAKE_API_KEY in the backend environment.")
 
-    # The key stays in the Aarohi backend. It is never passed into the guest VM.
-    from tensorlake.sandbox import SandboxClient
+    # Current Tensorlake Python SDK API. The Free plan permits one 1-vCPU,
+    # 1-GB sandbox at a time. Never enable guest network access or public ports.
+    from tensorlake.sandbox import Sandbox
 
-    client = SandboxClient.for_cloud(api_key=api_key)
-    # Keep to the documented SDK surface. The sandbox context manager
-    # terminates the isolated VM automatically; the client itself does not
-    # need a close() call after each request.
-    with client.create_and_connect(
-        allow_internet_access=False,
-        allow_unauthenticated_access=False,
-        exposed_ports=[],
-    ) as sandbox:
-        result = sandbox.run("python3", ["-c", source], timeout=20)
+    sandbox = None
+    try:
+        sandbox = Sandbox.create(
+            cpus=1.0,
+            memory_mb=1024,
+            timeout_secs=120,
+            allow_internet_access=False,
+        )
+        # GNU coreutils timeout bounds untrusted program runtime inside the VM.
+        result = sandbox.run("timeout", ["20s", "python3", "-I", "-c", source])
         stdout = (result.stdout or "")[:4000]
         stderr = (result.stderr or "")[:2000]
-        if result.timed_out:
+        exit_code = int(result.exit_code)
+        if exit_code == 124:
             raise TimeoutError("Python execution exceeded the 20-second limit.")
-        if result.exit_code != 0:
-            detail = stderr.strip() or f"Python exited with code {result.exit_code}."
-            return {"output": stdout, "error": detail[:2000], "exit_code": result.exit_code,
-                    "execution": "Tensorlake isolated cloud sandbox"}
-        return {"output": stdout or "Code ran successfully (no output).",
-                "stderr": stderr, "exit_code": 0,
-                "execution": "Tensorlake isolated cloud sandbox"}
+        return {
+            "output": stdout or ("Code ran successfully (no output)." if exit_code == 0 else ""),
+            "stderr": stderr,
+            "exit_code": exit_code,
+            "execution": "Tensorlake isolated cloud sandbox (free-tier resource profile)",
+            "limits": {"cpu": "1 vCPU", "memory": "1 GB", "runtime_seconds": 20, "network": "disabled"},
+        }
+    finally:
+        if sandbox is not None:
+            try:
+                sandbox.terminate()
+            except Exception as cleanup_error:
+                print("Aarohi sandbox cleanup warning: " + type(cleanup_error).__name__)
 
 
 @app.post("/api/code/run")
