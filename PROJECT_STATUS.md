@@ -10,8 +10,8 @@ Status meanings:
 
 | Area | Status | Evidence and remaining work |
 |---|---|---|
-| Backend deployment | VERIFIED | Render reports latest main revision `9185b0e` live on 2026-12-02. This is a tracker-only commit; application code revision `7897a9b` was separately deployed successfully. Uvicorn startup completed, Render recorded `HEAD /` 200 plus `GET /` 200, and the service reported live. |
-| Frontend deployment | VERIFIED | Render reports static-site deploy for latest main revision `9185b0e` live on 2026-12-02. This is a tracker-only commit; application code revision `7897a9b` was separately deployed successfully. Real browser and Android interaction testing is still outstanding. |
+| Backend deployment | VERIFIED | Application revision `9e556e1` and tracker revision `af7e976` were deployed successfully on 2026-12-03. Latest backend build succeeded; the application revision logs show startup complete, Uvicorn on port 10000, and Render root `HEAD /` plus `GET /` returning 200. |
+| Frontend deployment | VERIFIED | Static-site deployment for tracker revision `af7e976` reached `live` on 2026-12-03. Real browser and Android interaction testing is still outstanding. |
 | Backend health | PARTIAL | CI TestClient `/api/health` passes and the route is public; latest Render logs on 2026-12-02 show application startup complete, Uvicorn listening on port 10000, and root `HEAD /` plus `GET /` 200. External curl/web fetches of `/api/health` and the frontend root failed DNS resolution in this audit runtime. Render's configured healthCheckPath remains empty, so the live external health endpoint is not independently verified. |
 | Frontend/mobile UI | PARTIAL | JavaScript syntax, mobile viewport/safe-area/reduced-motion source checks, and 4 executable frontend routing behavior tests pass. No real Android/browser interaction session or accessibility audit yet. |
 | AI providers | PARTIAL | Provider allowlist/configuration checks and mocked provider chat tests pass. Live provider responses, current free quotas, and provider-specific failure/retry behavior are not verified. No paid calls were made. |
