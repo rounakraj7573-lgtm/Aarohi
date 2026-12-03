@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-12-02  
-Code revision under audit: `7897a9bac2bc31709cc7e99ea1350211c24e45a4`
+Last audited: 2026-12-03  
+Code revision under audit: `9e556e1654f94496cb674134e128ded09685a12e`
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -23,7 +23,7 @@ Status meanings:
 | Chat export/import | PARTIAL | Five Node behavior tests cover HTML export/import round-trip, legacy backup workspace preservation, invalid-data rejection, storage-failure rollback, and workspace CRUD. Actual Android/browser file-picker and download interaction remains unverified. |
 | Access, CORS, rate limits, SSRF and security | PARTIAL | Access-code enforcement, CORS preflight, rate limits, filename validation, public-URL checks and redirect-hop validation have automated coverage. This is not a security certification; DNS rebinding and broader abuse cases still need review. |
 | Performance and error handling | PARTIAL | Timeouts, bounded concurrency, rate limits and error responses have source/tests. Recent-news requests skip GDELT because its seen timestamp is not a verified publisher date. Render static-site build logs also show root-level backend dependencies (including LiteLLM and Tensorlake) being installed even though the frontend service has an empty build command and publishes `static`; this appears to be avoidable build work, but no Render service-setting change was made. No load test, latency benchmark, or Android performance measurement yet. |
-| Continuous integration | VERIFIED | GitHub Actions run [#46803020479](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/46803020479) passed on `7897a9b`: backend compile, frontend JavaScript syntax check, **10 Node frontend behavior tests**, and **72 pytest tests** all succeeded. |
+| Continuous integration | VERIFIED | Latest GitHub Actions push run [#46923836734](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/46923836734) passed on `9e556e1`: backend compile, frontend JavaScript syntax check, **13 Node behavior tests**, and **81 pytest tests** all succeeded. |
 
 ## Current audit evidence (2026-11-29)
 
@@ -115,3 +115,17 @@ Status meanings:
 - Backend Render configuration still reports the Free plan. No secrets or environment variables were changed, no paid dependency or provider call was added, and no Tensorlake execution was attempted because a zero-cost allowance cannot be confirmed.
 - Feature status remains: backend/frontend deployment VERIFIED; CI VERIFIED; backend health, mobile UI, AI providers, chat, web research, webpage reader, workspace/download, backup restore, security, and performance PARTIAL; cloud Python sandbox NOT TESTED. Browser-local workspace/chat data is not cloud-synced; backend workspace API remains temporary in-memory storage.
 - The latest tests establish frontend backup and local-workspace behavior in a Node VM harness, not in a real browser or Android device. They do not establish live news quality, publisher dates/URLs, live AI-provider availability, or sandbox availability.
+
+## Current audit evidence (2026-12-03)
+
+- Re-read current main application code, all test-file inventory, world-news/date validation, website reader, public GitHub reader, health route, and frontend routing/backup behavior.
+- Current application revision is 9e556e1654f94496cb674134e128ded09685a12e. The last application commits add a read-only public GitHub repository reader, tests for its file-read and host restriction behavior, and fixes to the GitHub URL matcher. No new application-code change was justified by the current evidence in this audit.
+- Latest GitHub Actions push run #46923836734 completed successfully. Backend compilation, frontend JavaScript syntax, frontend behavior tests, and backend tests all passed. Logs show 13 Node tests passed and 81 pytest tests passed in 4.71s. Non-blocking Node punycode and GitHub Actions Node 20 deprecation warnings remain.
+- Render backend and frontend latest deploys both report revision 9e556e1 as live on 2026-12-02. Backend logs show application startup complete, Uvicorn listening on port 10000, Render root HEAD / returned 200, and Render root GET / returned 200. Frontend static-site deployment ended successfully.
+- The frontend Render build still installs repository-root Python requirements (including LiteLLM and Tensorlake) even though it publishes only static and has an empty build command. This is avoidable build work; no service configuration was changed because a safe static-site settings write is not available in the current connected controls.
+- Public external fetches of backend /api/health and the frontend root remain inaccessible from this audit runtime due to DNS/network resolution. The health route passes its TestClient test, but no external live health response is claimed. No user API request was visible in the inspected post-deploy backend log window.
+- Website reader evidence is limited to mocked tests: HTML/XHTML content-type handling, semantic article extraction, void-tag scope handling, public URL validation, and a clearly separated search-snippet fallback. No live third-party webpage fetch was performed, so live-page reader behavior remains PARTIAL.
+- The new GitHub reader is read-only and restricted to github.com URLs, uses GitHub public API without credentials, and limits file size/content plus directory entries. Its current tests cover a mocked text-file read and rejection of a non-GitHub host; directory, API-rate-limit, and oversized-file cases could use further test coverage.
+- Global news remains PARTIAL: no live multi-country search was performed, so article publication dates, publisher-original URLs, and eight-country coverage are not proven. AI provider/live chat behavior remains PARTIAL; no live provider call was made because free quota/cost was not confirmed. Cloud Python sandbox remains NOT TESTED for the same zero-cost reason.
+- Workspace remains PARTIAL: browser-local data is device-local; backend workspace storage is temporary in-memory unless database configuration exists. Chat backup logic has executable Node tests, but actual Android/browser file-picker and download flows remain unverified.
+- No secrets or environment variables were changed, no dependencies were added, no paid provider or sandbox call was made, and no billing or plan change was requested.
