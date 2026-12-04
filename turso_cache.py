@@ -46,6 +46,25 @@ def _client():
     )
 
 
+def check_turso_connection() -> bool:
+    """Perform a real authenticated round-trip without exposing credentials."""
+    if not turso_cache_configured():
+        return False
+    client = None
+    try:
+        client = _client()
+        client.execute("SELECT 1").fetchone()
+        return True
+    except Exception:
+        return False
+    finally:
+        if client is not None:
+            try:
+                client.close()
+            except Exception:
+                pass
+
+
 def get_cached_search(query: str) -> list[dict[str, Any]] | None:
     if not turso_cache_configured():
         return None
