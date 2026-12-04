@@ -462,14 +462,44 @@ async def list_providers(request: Request):
 @app.get("/api/health")
 async def health():
     providers = configured_providers()
+    database_url = _workspace_database_url()
+    neon_connection = "not_configured"
+    if database_url:
+        connection = None
+        try:
+            import psycopg
+            connection = psycopg.connect(database_url, connect_timeout=3)
+            connection.execute("SELECT 1")
+            neon_connection = "connected"
+        except Exception as exc:
+            neon_connection = "unavailable"
+            print("Aarohi Neon health check failed: " + type(exc).__name__)
+        finally:
+            if connection is not None:
+                try:
+                    connection.close()
+                except Exception:
+                    pass
+    turso_connection = "not_configured"
+    if turso_cache_configured():
+        try:
+            from turso_cache import check_turso_connection
+            turso_connection = "connected" if check_turso_connection() else "unavailable"
+        except Exception as exc:
+            turso_connection = "unavailable"
+            print("Aarohi Turso health check failed: " + type(exc).__name__)
     return {
         "status": "ok", "app": "Aarohi AI",
         "model_configured": bool(providers), "configured_provider_count": len(providers),
         "python_runner_configured": _tensorlake_zero_cost_enabled(),
         "python_mode": "isolated_cloud" if _tensorlake_zero_cost_enabled() else "restricted_zero_cost",
-        "workspace_storage": "postgresql_configured" if _workspace_database_url() else "temporary_memory",
-        "neon_storage": "configured" if _workspace_database_url() else "not_configured",
+        # Keep configured distinct from reachable: the frontend must not silently
+        # fall back to device-local storage when a configured Neon database is down.
+        "workspace_storage": "postgresql_configured" if database_url else "temporary_memory",
+        "neon_storage": "configured" if database_url else "not_configured",
+        "neon_connection": neon_connection,
         "turso_cache": "configured" if turso_cache_configured() else "not_configured",
+        "turso_connection": turso_connection,
         "storage_architecture": "neon_primary_turso_cache",
     }
 
