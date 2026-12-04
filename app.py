@@ -75,7 +75,9 @@ MAX_WORKSPACE_FILE_BYTES = 16_384
 MAX_WORKSPACE_TOTAL_BYTES = 65_536
 
 def _workspace_database_url() -> str:
-    return os.getenv("DATABASE_URL", "").strip()
+    # Accept both the conventional Render/Postgres name and an explicit Neon name.
+    # DATABASE_URL remains the canonical value when both are present.
+    return (os.getenv("DATABASE_URL", "").strip() or os.getenv("NEON_DATABASE_URL", "").strip())
 
 
 def _workspace_db_connect():
