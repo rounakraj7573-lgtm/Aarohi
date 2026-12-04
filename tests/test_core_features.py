@@ -401,6 +401,28 @@ def test_workspace_routes_use_durable_database_when_configured(monkeypatch):
     assert "cross_device_workspace_12345" not in stored or not stored["cross_device_workspace_12345"]
 
 
+def test_health_accepts_explicit_neon_database_url(monkeypatch):
+    import sys
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://unit.test/aarohi")
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: False)
+
+    class FakeConnection:
+        def execute(self, sql):
+            assert sql == "SELECT 1"
+
+        def close(self):
+            pass
+
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=lambda *a, **k: FakeConnection()))
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json()["neon_storage"] == "configured"
+    assert response.json()["neon_connection"] == "connected"
+
+
 def test_health_reports_real_neon_and_turso_connectivity(monkeypatch):
     import sys
     import turso_cache
