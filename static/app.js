@@ -221,9 +221,13 @@ function syncCloudProfile() {
       const data = await response.json().catch(() => ({}));
       throw new Error(data.detail || "Cloud profile sync failed.");
     }
+  }).then(() => {
+    cloudSyncError = "";
+    refreshMemoryStatus();
   }).catch(error => {
-    cloudProfileEnabled = false;
-    if (memoryButton) memoryButton.title = "Cloud sync paused: " + (error.message || "unavailable") + ". Your local memory and backup remain available.";
+    // Keep cloud sync enabled so a later save can retry after a transient outage.
+    cloudSyncError = "Cloud sync issue: " + (error.message || "unavailable") + ". Local data and backups remain available.";
+    refreshMemoryStatus();
   });
 }
 async function loadCloudProfile() {
@@ -239,10 +243,18 @@ async function loadCloudProfile() {
       if (!previous || Number(session.updatedAt || 0) >= Number(previous.updatedAt || 0)) merged.set(session.id, session);
     });
     sessions = [...merged.values()].sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0)).slice(0, 30);
-    if (!savedMemory && typeof cloud.memory === "string" && cloud.memory) savedMemory = cloud.memory.slice(0, 4000);
+    // Existing cloud profiles are authoritative, including an intentionally empty memory.
+    // If no cloud row exists yet, preserve local memory so it can be migrated on first sync.
+    if (cloud.profile_exists === true && typeof cloud.memory === "string") {
+      savedMemory = cloud.memory.slice(0, 4000);
+    } else if (cloud.profile_exists !== false && !savedMemory && typeof cloud.memory === "string") {
+      savedMemory = cloud.memory.slice(0, 4000);
+    }
     localStorage.setItem(CHAT_STORE_KEY, JSON.stringify(sessions));
     if (savedMemory) localStorage.setItem("aarohi_saved_memory", savedMemory);
+    else localStorage.removeItem("aarohi_saved_memory");
     cloudProfileEnabled = true;
+    cloudSyncError = "";
     refreshMemoryStatus();
     if (activeSessionId && !sessions.some(session => session.id === activeSessionId)) activeSessionId = "";
     if (activeSessionId) openSession(activeSessionId);
@@ -496,10 +508,15 @@ function addMessage(role, content, isError = false) {
   return renderMessage(role, content, isError, true);
 }
 function closeSidebar() { sidebar?.classList.remove("open"); }
+let cloudSyncError = "";
 function refreshMemoryStatus() {
   if (!memoryButton) return;
-  memoryButton.querySelector("span").textContent = savedMemory ? "Memory saved ✓" : "Memory settings";
-  memoryButton.title = "Saved memory is stored only in this browser/device.";
+  memoryButton.querySelector("span").textContent = savedMemory
+    ? (cloudProfileEnabled ? "Cloud memory saved ✓" : "Memory saved ✓")
+    : (cloudProfileEnabled ? "Cloud memory settings" : "Memory settings");
+  memoryButton.title = cloudProfileEnabled
+    ? (cloudSyncError || "Memory and chat history sync through your connected cloud database.")
+    : "Memory is currently saved on this browser/device. Cloud sync is not connected.";
 }
 refreshMemoryStatus();
 memoryButton?.addEventListener("click", () => {
