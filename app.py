@@ -464,8 +464,8 @@ async def health():
     return {
         "status": "ok", "app": "Aarohi AI",
         "model_configured": bool(providers), "configured_provider_count": len(providers),
-        "python_runner_configured": bool(os.getenv("TENSORLAKE_API_KEY", "").strip()),
-        "python_mode": "isolated_cloud" if os.getenv("TENSORLAKE_API_KEY", "").strip() else "restricted_zero_cost",
+        "python_runner_configured": _tensorlake_zero_cost_enabled(),
+        "python_mode": "isolated_cloud" if _tensorlake_zero_cost_enabled() else "restricted_zero_cost",
         "workspace_storage": "postgresql_configured" if _workspace_database_url() else "temporary_memory",
     }
 
@@ -1707,8 +1707,8 @@ def run_tensorlake_python(source: str):
             "and TENSORLAKE_ZERO_COST_CONFIRMED=true is explicitly set."
         )
 
-    # Current Tensorlake Python SDK API. The Free plan permits one 1-vCPU,
-    # 1-GB sandbox at a time. Never enable guest network access or public ports.
+    # Never enable guest network access or public ports. Provider pricing/quota
+    # is not inferred here; the caller must have explicitly confirmed $0 usage.
     from tensorlake.sandbox import Sandbox
 
     sandbox = None
