@@ -498,6 +498,28 @@ def test_health_reports_remote_runner_only_after_zero_cost_confirmation(monkeypa
     assert response.json()["python_mode"] == "isolated_cloud"
 
 
+def test_cloud_profile_empty_memory_is_authoritative(monkeypatch):
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
+    monkeypatch.setattr(
+        aarohi,
+        "_profile_db_load",
+        lambda workspace_id: {"memory": "", "sessions": [], "profile_exists": True},
+    )
+    response = client.get("/api/profile", headers=access_headers("profile_empty_memory_123"))
+
+    assert response.status_code == 200
+    assert response.json()["profile_exists"] is True
+    assert response.json()["memory"] == ""
+
+
+def test_frontend_uses_cloud_profile_as_memory_authority():
+    frontend = Path(aarohi.BASE_DIR, "static", "app.js").read_text(encoding="utf-8")
+    assert 'cloud.profile_exists === true && typeof cloud.memory === "string"' in frontend
+    assert 'else localStorage.removeItem("aarohi_saved_memory")' in frontend
+    assert "Keep cloud sync enabled so a later save can retry after a transient outage." in frontend
+
+
 def test_cloud_profile_routes_round_trip_memory_and_chat_history(monkeypatch):
     monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
