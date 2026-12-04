@@ -411,6 +411,24 @@ def test_health_reports_cloud_workspace_and_python_modes(monkeypatch):
     assert response.json()["python_mode"] == "restricted_zero_cost"
 
 
+def test_health_does_not_report_remote_runner_from_key_alone(monkeypatch):
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
+    monkeypatch.delenv("TENSORLAKE_ZERO_COST_CONFIRMED", raising=False)
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["python_runner_configured"] is False
+    assert response.json()["python_mode"] == "restricted_zero_cost"
+
+
+def test_health_reports_remote_runner_only_after_zero_cost_confirmation(monkeypatch):
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
+    monkeypatch.setenv("TENSORLAKE_ZERO_COST_CONFIRMED", "true")
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    assert response.json()["python_runner_configured"] is True
+    assert response.json()["python_mode"] == "isolated_cloud"
+
+
 def test_cloud_profile_routes_round_trip_memory_and_chat_history(monkeypatch):
     monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
@@ -651,7 +669,7 @@ def test_tensorlake_runner_timeout_still_terminates_sandbox(monkeypatch):
 
 def test_tensorlake_runner_requires_server_side_api_key(monkeypatch):
     monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
-    with pytest.raises(RuntimeError, match="TENSORLAKE_API_KEY"):
+    with pytest.raises(RuntimeError, match="zero-cost allowance is verified"):
         aarohi.run_tensorlake_python("print('hello')")
 
 
