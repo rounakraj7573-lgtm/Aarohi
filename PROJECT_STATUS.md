@@ -143,3 +143,14 @@ Status meanings:
 - Current code includes PostgreSQL-backed workspace and profile paths when `DATABASE_URL` exists, with temporary in-memory workspace fallback when it does not. Whether the production service has a usable zero-cost database is not verified; durable cross-device workspace/memory therefore remains PARTIAL.
 - Global news, live AI provider responses, live third-party webpage reading, and real Android/browser flows were not executed. Search/news, provider/chat, and webpage-reader status remain PARTIAL. Cloud Python sandbox remains NOT TESTED; this change adds a default-off zero-cost guard, not proof of provider availability.
 - No secrets, environment variables, Render plans, or billing settings were changed. No paid API or sandbox call was made, and no dependency was added.
+
+
+### Follow-up verification — 2026-12-04
+
+- Added `_tensorlake_zero_cost_enabled()`: the remote Tensorlake path now requires both a server-side API key and `TENSORLAKE_ZERO_COST_CONFIRMED=true`. A key by itself no longer authorizes remote execution.
+- Updated `/api/health` so `python_runner_configured` and `python_mode` report the same gated state used by the execution route. This avoids reporting cloud Python as ready when the explicit zero-cost confirmation is absent.
+- Added tests for key-only denial, explicit confirmation, and truthful health reporting. Existing mocked sandbox tests set the confirmation flag; CI does not make provider calls.
+- GitHub Actions run #261 for final code/test commit `434e2d0f004d90a6915ca3444c9c129bc852a8b5` completed successfully. Backend compilation, frontend syntax, frontend behavior tests, and pytest all passed. [Run #261](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/47259225294).
+- Render auto-deploy is enabled on both services, but this run did not obtain a verifiable deployment record for the new 2026-12-04 commits. Do not treat the zero-cost gate as live until the backend deployment is confirmed. Previous service configuration showed backend Free plan, auto-deploy from main, and an empty live healthCheckPath despite `render.yaml` specifying `/api/health`.
+- External public URL checks for backend `/api/health` and frontend root were inaccessible from this audit environment. Current-day backend request logs showed no requests. Live provider/news/sandbox behavior remains unverified.
+- No secret, Render environment variable, service plan, or billing setting was changed. No live Tensorlake/provider call was made and no dependency was added.
