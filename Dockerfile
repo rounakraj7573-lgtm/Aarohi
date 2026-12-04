@@ -4,6 +4,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py .
+COPY turso_cache.py .
 COPY static ./static
 RUN useradd --create-home --uid 10001 appuser && chown -R appuser:appuser /app
 USER appuser
