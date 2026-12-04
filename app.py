@@ -179,9 +179,13 @@ def _profile_db_load(workspace_id: str) -> dict:
                 (workspace_id,),
             ).fetchone()
         if not row:
-            return {"memory": "", "sessions": []}
+            return {"memory": "", "sessions": [], "profile_exists": False}
         sessions = row[1] if isinstance(row[1], list) else json.loads(row[1] or "[]")
-        return {"memory": row[0] or "", "sessions": sessions if isinstance(sessions, list) else []}
+        return {
+            "memory": row[0] or "",
+            "sessions": sessions if isinstance(sessions, list) else [],
+            "profile_exists": True,
+        }
     except HTTPException:
         raise
     except Exception as exc:
@@ -256,7 +260,13 @@ async def get_cloud_profile(request: Request):
     check_rate_limit(request.client.host if request.client else "unknown")
     if not _workspace_database_url():
         raise HTTPException(status_code=503, detail="Cloud memory is not configured. Local memory and backups remain available.")
-    return {**_profile_db_load(workspace_key(request)), "storage": "postgresql", "temporary": False}
+    profile = _profile_db_load(workspace_key(request))
+    return {
+        **profile,
+        "profile_exists": bool(profile.get("profile_exists", True)),
+        "storage": "postgresql",
+        "temporary": False,
+    }
 
 @app.put("/api/profile")
 async def save_cloud_profile(payload: CloudProfileInput, request: Request):
