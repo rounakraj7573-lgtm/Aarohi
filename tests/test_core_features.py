@@ -401,6 +401,62 @@ def test_workspace_routes_use_durable_database_when_configured(monkeypatch):
     assert "cross_device_workspace_12345" not in stored or not stored["cross_device_workspace_12345"]
 
 
+def test_health_reports_real_neon_and_turso_connectivity(monkeypatch):
+    import sys
+    import turso_cache
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unit.test/aarohi")
+    monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://unit-test.turso.io")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "unit-test-token")
+
+    class FakeConnection:
+        def __init__(self):
+            self.closed = False
+
+        def execute(self, sql):
+            assert sql == "SELECT 1"
+
+        def close(self):
+            self.closed = True
+
+    connection = FakeConnection()
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=lambda *a, **k: connection))
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: True)
+    monkeypatch.setattr(turso_cache, "check_turso_connection", lambda: True)
+
+    response = client.get("/api/health")
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["neon_storage"] == "configured"
+    assert data["neon_connection"] == "connected"
+    assert data["turso_cache"] == "configured"
+    assert data["turso_connection"] == "connected"
+    assert data["storage_architecture"] == "neon_primary_turso_cache"
+    assert connection.closed is True
+
+
+def test_health_distinguishes_configured_but_unavailable_neon(monkeypatch):
+    import sys
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unit.test/aarohi")
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: False)
+    monkeypatch.setitem(
+        sys.modules,
+        "psycopg",
+        SimpleNamespace(connect=lambda *a, **k: (_ for _ in ()).throw(ConnectionError("offline"))),
+    )
+
+    response = client.get("/api/health")
+    data = response.json()
+
+    assert response.status_code == 200
+    assert data["workspace_storage"] == "postgresql_configured"
+    assert data["neon_storage"] == "configured"
+    assert data["neon_connection"] == "unavailable"
+    assert data["turso_connection"] == "not_configured"
+
+
 def test_health_reports_cloud_workspace_and_python_modes(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
     monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
