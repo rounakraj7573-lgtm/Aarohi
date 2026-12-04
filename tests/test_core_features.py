@@ -458,11 +458,24 @@ def test_health_distinguishes_configured_but_unavailable_neon(monkeypatch):
 
 
 def test_health_reports_cloud_workspace_and_python_modes(monkeypatch):
+    import sys
+
     monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
     monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: False)
+    monkeypatch.setitem(
+        sys.modules,
+        "psycopg",
+        SimpleNamespace(connect=lambda *a, **k: SimpleNamespace(
+            execute=lambda sql: None,
+            close=lambda: None,
+        )),
+    )
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json()["workspace_storage"] == "postgresql_configured"
+    assert response.json()["neon_connection"] == "connected"
+    assert response.json()["turso_connection"] == "not_configured"
     assert response.json()["python_runner_configured"] is False
     assert response.json()["python_mode"] == "restricted_zero_cost"
 
