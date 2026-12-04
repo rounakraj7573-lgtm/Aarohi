@@ -1690,10 +1690,22 @@ def run_safe_python(source: str):
     return "\n".join(output) if output else "Code ran successfully (no output)."
 
 
+def _tensorlake_zero_cost_enabled() -> bool:
+    # API-key presence does not prove that a provider call is free.
+    # Remote execution stays disabled unless the deployment owner explicitly
+    # confirms a currently verified $0 quota/allowance in server configuration.
+    return bool(
+        os.getenv("TENSORLAKE_API_KEY", "").strip()
+        and os.getenv("TENSORLAKE_ZERO_COST_CONFIRMED", "").strip().lower() == "true"
+    )
+
+
 def run_tensorlake_python(source: str):
-    api_key = os.getenv("TENSORLAKE_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("Tensorlake free sandbox is not connected. Set TENSORLAKE_API_KEY in the backend environment.")
+    if not _tensorlake_zero_cost_enabled():
+        raise RuntimeError(
+            "Remote Python sandbox is disabled until its zero-cost allowance is verified "
+            "and TENSORLAKE_ZERO_COST_CONFIRMED=true is explicitly set."
+        )
 
     # Current Tensorlake Python SDK API. The Free plan permits one 1-vCPU,
     # 1-GB sandbox at a time. Never enable guest network access or public ports.
@@ -1718,7 +1730,7 @@ def run_tensorlake_python(source: str):
             "output": stdout or ("Code ran successfully (no output)." if exit_code == 0 else ""),
             "stderr": stderr,
             "exit_code": exit_code,
-            "execution": "Tensorlake isolated cloud sandbox (free-tier resource profile)",
+            "execution": "Tensorlake isolated cloud sandbox (provider quota confirmed by deployment owner)",
             "limits": {"cpu": "1 vCPU", "memory": "1 GB", "runtime_seconds": 20, "network": "disabled"},
         }
     finally:
@@ -1736,7 +1748,7 @@ async def run_code(payload: CodeRunRequest, request: Request):
     if not await _try_acquire_code_slot():
         raise HTTPException(status_code=429, detail="Aarohi's cloud code runner is busy. Please try again shortly.")
     try:
-        if not os.getenv("TENSORLAKE_API_KEY", "").strip():
+        if not _tensorlake_zero_cost_enabled():
             # Zero-cost fallback for simple expressions only. This AST evaluator
             # does not run arbitrary Python, imports, loops, filesystem or network
             # operations, and is clearly labeled as restricted execution.
@@ -1748,7 +1760,7 @@ async def run_code(payload: CodeRunRequest, request: Request):
                 "output": output,
                 "exit_code": 0,
                 "execution": "Aarohi restricted Python evaluator",
-                "limitations": "No imports, loops, functions, packages, filesystem or internet. Configure an isolated cloud sandbox for full Python.",
+                "limitations": "No imports, loops, functions, packages, filesystem or internet. Remote cloud execution stays disabled until the deployment owner verifies a zero-cost provider allowance and explicitly enables it.",
             }
         result = await asyncio.to_thread(run_tensorlake_python, payload.code)
         return result
