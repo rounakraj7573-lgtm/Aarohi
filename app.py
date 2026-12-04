@@ -22,6 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
+from turso_cache import get_cached_search, set_cached_search, turso_cache_configured
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = FastAPI(title="Aarohi AI", version="0.2.0", docs_url=None, redoc_url=None, openapi_url=None)
@@ -467,6 +468,9 @@ async def health():
         "python_runner_configured": _tensorlake_zero_cost_enabled(),
         "python_mode": "isolated_cloud" if _tensorlake_zero_cost_enabled() else "restricted_zero_cost",
         "workspace_storage": "postgresql_configured" if _workspace_database_url() else "temporary_memory",
+        "neon_storage": "configured" if _workspace_database_url() else "not_configured",
+        "turso_cache": "configured" if turso_cache_configured() else "not_configured",
+        "storage_architecture": "neon_primary_turso_cache",
     }
 
 
@@ -1243,7 +1247,7 @@ _WORLD_NEWS_TARGETS = (
 )
 
 
-def run_web_search(query: str):
+def _run_web_search_uncached(query: str):
     if _is_broad_world_news_query(query):
         days = _requested_news_window_days(query)
 
@@ -1299,6 +1303,19 @@ def run_web_search(query: str):
                     seen.add(url)
                     output.append(item)
     return output[:10]
+
+
+def run_web_search(query: str):
+    """Use Turso only as a disposable search cache; Neon remains canonical storage."""
+    cached = get_cached_search(query)
+    if cached is not None:
+        print("Aarohi search cache: hit")
+        return cached
+    results = _run_web_search_uncached(query)
+    if results:
+        if set_cached_search(query, results):
+            print("Aarohi search cache: stored")
+    return results
 
 
 @app.post("/api/research")
