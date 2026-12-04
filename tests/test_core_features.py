@@ -609,6 +609,7 @@ def test_tensorlake_runner_uses_free_isolated_profile_and_cleans_up(monkeypatch)
 
     monkeypatch.setattr(tensorlake_sandbox, "Sandbox", FakeSandbox)
     monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
+    monkeypatch.setenv("TENSORLAKE_ZERO_COST_CONFIRMED", "true")
 
     result = aarohi.run_tensorlake_python("print(6 * 7)")
 
@@ -641,6 +642,7 @@ def test_tensorlake_runner_timeout_still_terminates_sandbox(monkeypatch):
 
     monkeypatch.setattr(tensorlake_sandbox, "Sandbox", FakeSandbox)
     monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
+    monkeypatch.setenv("TENSORLAKE_ZERO_COST_CONFIRMED", "true")
 
     with pytest.raises(TimeoutError, match="20-second"):
         aarohi.run_tensorlake_python("while True: pass")
@@ -651,3 +653,17 @@ def test_tensorlake_runner_requires_server_side_api_key(monkeypatch):
     monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="TENSORLAKE_API_KEY"):
         aarohi.run_tensorlake_python("print('hello')")
+
+
+def test_tensorlake_key_alone_never_enables_remote_execution(monkeypatch):
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
+    monkeypatch.delenv("TENSORLAKE_ZERO_COST_CONFIRMED", raising=False)
+    assert aarohi._tensorlake_zero_cost_enabled() is False
+    with pytest.raises(RuntimeError, match="zero-cost allowance is verified"):
+        aarohi.run_tensorlake_python("print('must not call provider')")
+
+
+def test_tensorlake_remote_execution_requires_explicit_zero_cost_confirmation(monkeypatch):
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
+    monkeypatch.setenv("TENSORLAKE_ZERO_COST_CONFIRMED", "true")
+    assert aarohi._tensorlake_zero_cost_enabled() is True
