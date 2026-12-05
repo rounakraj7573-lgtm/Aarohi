@@ -74,22 +74,34 @@ MAX_WORKSPACE_FILES = 10
 MAX_WORKSPACE_FILE_BYTES = 16_384
 MAX_WORKSPACE_TOTAL_BYTES = 65_536
 
+def _workspace_database_urls() -> list[str]:
+    # Prefer the explicitly named Neon URL, then fall back to the standard Render/Postgres URL.
+    # This prevents an unrelated/stale DATABASE_URL from shadowing a valid Neon connection.
+    candidates = [
+        os.getenv("NEON_DATABASE_URL", "").strip(),
+        os.getenv("DATABASE_URL", "").strip(),
+    ]
+    return list(dict.fromkeys(value for value in candidates if value))
+
+
 def _workspace_database_url() -> str:
-    # Accept both the conventional Render/Postgres name and an explicit Neon name.
-    # DATABASE_URL remains the canonical value when both are present.
-    return (os.getenv("DATABASE_URL", "").strip() or os.getenv("NEON_DATABASE_URL", "").strip())
+    urls = _workspace_database_urls()
+    return urls[0] if urls else ""
 
 
 def _workspace_db_connect():
-    url = _workspace_database_url()
-    if not url:
+    urls = _workspace_database_urls()
+    if not urls:
         return None
-    try:
-        import psycopg
-        return psycopg.connect(url, connect_timeout=5)
-    except Exception as exc:
-        print("Aarohi workspace database connection failed: " + type(exc).__name__)
-        raise HTTPException(status_code=503, detail="Cloud workspace storage is configured but the database is unavailable. No local fallback was used, to avoid split or lost files.")
+    import psycopg
+    last_error = None
+    for url in urls:
+        try:
+            return psycopg.connect(url, connect_timeout=5)
+        except Exception as exc:
+            last_error = exc
+            print("Aarohi workspace database candidate failed: " + type(exc).__name__)
+    raise HTTPException(status_code=503, detail="Cloud workspace storage is configured but the database is unavailable. No local fallback was used, to avoid split or lost files.")
 
 
 def _workspace_db_prepare(connection) -> None:
@@ -474,38 +486,42 @@ async def list_providers(request: Request):
 @app.get("/api/health")
 async def health():
     providers = configured_providers()
-    database_url = _workspace_database_url()
+    database_urls = _workspace_database_urls()
+    database_url = database_urls[0] if database_urls else ""
     neon_connection = "not_configured"
     neon_error_type = None
     neon_error_code = None
     neon_error_hint = None
-    if database_url:
-        connection = None
-        try:
-            import psycopg
-            connection = psycopg.connect(database_url, connect_timeout=5)
-            connection.execute("SELECT 1")
-            neon_connection = "connected"
-        except Exception as exc:
-            neon_connection = "unavailable"
-            neon_error_type = type(exc).__name__
-            neon_error_code = getattr(exc, "sqlstate", None)
-            # Never expose raw database exception text; it may contain DSNs or credentials.
-            if neon_error_code:
-                neon_error_hint = "PostgreSQL rejected the request (SQLSTATE available)."
-            elif "ProgrammingError" in neon_error_type:
-                neon_error_hint = "Driver rejected a connection option or connection-string parameter."
-            elif neon_error_type in ("OperationalError", "InterfaceError"):
-                neon_error_hint = "Could not establish a network/database session; verify the Neon host, port, TLS and allowlist settings."
-            else:
-                neon_error_hint = "Database connection check failed; inspect server-side logs using the exception type."
-            print("Aarohi Neon health check failed: " + neon_error_type + ((" SQLSTATE=" + neon_error_code) if neon_error_code else "") + " hint=" + neon_error_hint)
-        finally:
-            if connection is not None:
-                try:
-                    connection.close()
-                except Exception:
-                    pass
+    if database_urls:
+        import psycopg
+        for candidate_url in database_urls:
+            connection = None
+            try:
+                connection = psycopg.connect(candidate_url, connect_timeout=5)
+                connection.execute("SELECT 1")
+                neon_connection = "connected"
+                neon_error_type = neon_error_code = neon_error_hint = None
+                break
+            except Exception as exc:
+                neon_connection = "unavailable"
+                neon_error_type = type(exc).__name__
+                neon_error_code = getattr(exc, "sqlstate", None)
+                # Never expose raw database exception text; it may contain DSNs or credentials.
+                if neon_error_code:
+                    neon_error_hint = "PostgreSQL rejected the request (SQLSTATE available)."
+                elif "ProgrammingError" in neon_error_type:
+                    neon_error_hint = "Driver rejected a connection option or connection-string parameter."
+                elif neon_error_type in ("OperationalError", "InterfaceError"):
+                    neon_error_hint = "Could not establish a network/database session; verify the Neon host, port, TLS and allowlist settings."
+                else:
+                    neon_error_hint = "Database connection check failed; inspect server-side logs using the exception type."
+                print("Aarohi Neon health check failed: " + neon_error_type + ((" SQLSTATE=" + neon_error_code) if neon_error_code else "") + " hint=" + neon_error_hint)
+            finally:
+                if connection is not None:
+                    try:
+                        connection.close()
+                    except Exception:
+                        pass
     turso_connection = "not_configured"
     if turso_cache_configured():
         try:
