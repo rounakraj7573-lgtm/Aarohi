@@ -515,6 +515,44 @@ def test_health_exposes_safe_neon_sqlstate_diagnostic(monkeypatch):
     assert data["neon_error_hint"] == "PostgreSQL rejected the request (SQLSTATE available)."
 
 
+def test_health_falls_back_to_standard_database_url_when_neon_url_fails(monkeypatch):
+    import sys
+
+    monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://bad-neon.invalid/aarohi")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://working-render.invalid/aarohi")
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: False)
+
+    class FakeConnection:
+        def __init__(self):
+            self.closed = False
+
+        def execute(self, sql):
+            assert sql == "SELECT 1"
+
+        def close(self):
+            self.closed = True
+
+    connection = FakeConnection()
+    attempts = []
+
+    def fake_connect(url, **kwargs):
+        attempts.append(url)
+        if "bad-neon.invalid" in url:
+            raise aarohi.HTTPException(status_code=503, detail="unavailable")
+        return connection
+
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=fake_connect))
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json()["neon_connection"] == "connected"
+    assert attempts == [
+        "postgresql://bad-neon.invalid/aarohi",
+        "postgresql://working-render.invalid/aarohi",
+    ]
+    assert connection.closed is True
+
+
 def test_health_distinguishes_configured_but_unavailable_neon(monkeypatch):
     import sys
 
