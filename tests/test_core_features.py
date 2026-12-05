@@ -482,7 +482,7 @@ def test_health_redacts_neon_connection_error_hint(monkeypatch):
 
     assert data["neon_connection"] == "unavailable"
     assert data["neon_error_type"] == "FakeProgrammingError"
-    assert "invalid connection option" in data["neon_error_hint"]
+    assert data["neon_error_hint"] == "Driver rejected a connection option or connection-string parameter."
     assert "private-password" not in response.text
     assert "private-user" not in response.text
     assert "private-db" not in response.text
@@ -512,6 +512,7 @@ def test_health_exposes_safe_neon_sqlstate_diagnostic(monkeypatch):
     assert data["neon_error_type"] == "FakeProgrammingError"
     assert data["neon_error_code"] == "42501"
     assert "sensitive database message" not in response.text
+    assert data["neon_error_hint"] == "PostgreSQL rejected the request (SQLSTATE available)."
 
 
 def test_health_distinguishes_configured_but_unavailable_neon(monkeypatch):
