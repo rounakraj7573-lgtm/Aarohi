@@ -458,6 +458,36 @@ def test_health_reports_real_neon_and_turso_connectivity(monkeypatch):
     assert connection.closed is True
 
 
+def test_health_redacts_neon_connection_error_hint(monkeypatch):
+    import sys
+
+    secret_dsn = "postgresql://private-user:private-password@db.example/private-db"
+
+    class FakeProgrammingError(Exception):
+        sqlstate = None
+
+    class FakeConnection:
+        def execute(self, sql):
+            raise FakeProgrammingError("invalid connection option 'sslmode'; " + secret_dsn)
+
+        def close(self):
+            pass
+
+    monkeypatch.setenv("DATABASE_URL", secret_dsn)
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: False)
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=lambda *a, **k: FakeConnection()))
+
+    response = client.get("/api/health")
+    data = response.json()
+
+    assert data["neon_connection"] == "unavailable"
+    assert data["neon_error_type"] == "FakeProgrammingError"
+    assert "invalid connection option" in data["neon_error_hint"]
+    assert "private-password" not in response.text
+    assert "private-user" not in response.text
+    assert "private-db" not in response.text
+
+
 def test_health_exposes_safe_neon_sqlstate_diagnostic(monkeypatch):
     import sys
 
