@@ -478,19 +478,28 @@ async def health():
     neon_connection = "not_configured"
     neon_error_type = None
     neon_error_code = None
+    neon_error_hint = None
     if database_url:
         connection = None
         try:
             import psycopg
-            connection = psycopg.connect(database_url, connect_timeout=3)
-            connection.execute("SELECT 1")
+            connection = psycopg.connect(database_url, connect_timeout=5)
+            connection.execute("SELECT 1").fetchone()
             neon_connection = "connected"
         except Exception as exc:
             neon_connection = "unavailable"
-            # Expose only structured diagnostics, never DSNs, credentials, or raw server text.
             neon_error_type = type(exc).__name__
             neon_error_code = getattr(exc, "sqlstate", None)
-            print("Aarohi Neon health check failed: " + neon_error_type + ((" SQLSTATE=" + neon_error_code) if neon_error_code else ""))
+            # Safe diagnostics only: never return the DSN, host, username or password.
+            raw_hint = str(exc).strip().splitlines()[0][:240]
+            if database_url:
+                raw_hint = raw_hint.replace(database_url, "[database-url-redacted]")
+            raw_hint = re.sub(r"(?i)(password|passwd|pwd|token|secret)=([^&\\s]+)", r"\\1=[redacted]", raw_hint)
+            raw_hint = re.sub(r"(?i)postgres(?:ql)?://[^\\s]+", "[database-url-redacted]", raw_hint)
+            raw_hint = re.sub(r"(?i)host(?:name)?[=: ]+[^,; ]+", "host=[redacted]", raw_hint)
+            raw_hint = re.sub(r"(?i)(user|username)[=: ]+[^,; ]+", r"\\1=[redacted]", raw_hint)
+            neon_error_hint = raw_hint or "No additional error detail supplied by PostgreSQL driver."
+            print("Aarohi Neon health check failed: " + neon_error_type + ((" SQLSTATE=" + neon_error_code) if neon_error_code else "") + " hint=" + neon_error_hint)
         finally:
             if connection is not None:
                 try:
@@ -517,6 +526,7 @@ async def health():
         "neon_connection": neon_connection,
         "neon_error_type": neon_error_type,
         "neon_error_code": neon_error_code,
+        "neon_error_hint": neon_error_hint,
         "turso_cache": "configured" if turso_cache_configured() else "not_configured",
         "turso_connection": turso_connection,
         "storage_architecture": "neon_primary_turso_cache",
