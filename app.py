@@ -484,21 +484,21 @@ async def health():
         try:
             import psycopg
             connection = psycopg.connect(database_url, connect_timeout=5)
-            connection.execute("SELECT 1").fetchone()
+            connection.execute("SELECT 1")
             neon_connection = "connected"
         except Exception as exc:
             neon_connection = "unavailable"
             neon_error_type = type(exc).__name__
             neon_error_code = getattr(exc, "sqlstate", None)
-            # Safe diagnostics only: never return the DSN, host, username or password.
-            raw_hint = str(exc).strip().splitlines()[0][:240]
-            if database_url:
-                raw_hint = raw_hint.replace(database_url, "[database-url-redacted]")
-            raw_hint = re.sub(r"(?i)(password|passwd|pwd|token|secret)=([^&\\s]+)", r"\\1=[redacted]", raw_hint)
-            raw_hint = re.sub(r"(?i)postgres(?:ql)?://[^\\s]+", "[database-url-redacted]", raw_hint)
-            raw_hint = re.sub(r"(?i)host(?:name)?[=: ]+[^,; ]+", "host=[redacted]", raw_hint)
-            raw_hint = re.sub(r"(?i)(user|username)[=: ]+[^,; ]+", r"\\1=[redacted]", raw_hint)
-            neon_error_hint = raw_hint or "No additional error detail supplied by PostgreSQL driver."
+            # Never expose raw database exception text; it may contain DSNs or credentials.
+            if neon_error_code:
+                neon_error_hint = "PostgreSQL rejected the request (SQLSTATE available)."
+            elif neon_error_type == "ProgrammingError":
+                neon_error_hint = "Driver rejected a connection option or connection-string parameter."
+            elif neon_error_type in ("OperationalError", "InterfaceError"):
+                neon_error_hint = "Could not establish a network/database session; verify the Neon host, port, TLS and allowlist settings."
+            else:
+                neon_error_hint = "Database connection check failed; inspect server-side logs using the exception type."
             print("Aarohi Neon health check failed: " + neon_error_type + ((" SQLSTATE=" + neon_error_code) if neon_error_code else "") + " hint=" + neon_error_hint)
         finally:
             if connection is not None:
