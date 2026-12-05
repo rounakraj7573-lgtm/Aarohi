@@ -493,7 +493,7 @@ async def health():
             # Never expose raw database exception text; it may contain DSNs or credentials.
             if neon_error_code:
                 neon_error_hint = "PostgreSQL rejected the request (SQLSTATE available)."
-            elif neon_error_type == "ProgrammingError":
+            elif "ProgrammingError" in neon_error_type:
                 neon_error_hint = "Driver rejected a connection option or connection-string parameter."
             elif neon_error_type in ("OperationalError", "InterfaceError"):
                 neon_error_hint = "Could not establish a network/database session; verify the Neon host, port, TLS and allowlist settings."
