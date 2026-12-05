@@ -476,6 +476,8 @@ async def health():
     providers = configured_providers()
     database_url = _workspace_database_url()
     neon_connection = "not_configured"
+    neon_error_type = None
+    neon_error_code = None
     if database_url:
         connection = None
         try:
@@ -485,7 +487,10 @@ async def health():
             neon_connection = "connected"
         except Exception as exc:
             neon_connection = "unavailable"
-            print("Aarohi Neon health check failed: " + type(exc).__name__)
+            # Expose only structured diagnostics, never DSNs, credentials, or raw server text.
+            neon_error_type = type(exc).__name__
+            neon_error_code = getattr(exc, "sqlstate", None)
+            print("Aarohi Neon health check failed: " + neon_error_type + ((" SQLSTATE=" + neon_error_code) if neon_error_code else ""))
         finally:
             if connection is not None:
                 try:
@@ -510,6 +515,8 @@ async def health():
         "workspace_storage": "postgresql_configured" if database_url else "temporary_memory",
         "neon_storage": "configured" if database_url else "not_configured",
         "neon_connection": neon_connection,
+        "neon_error_type": neon_error_type,
+        "neon_error_code": neon_error_code,
         "turso_cache": "configured" if turso_cache_configured() else "not_configured",
         "turso_connection": turso_connection,
         "storage_architecture": "neon_primary_turso_cache",
