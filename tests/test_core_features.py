@@ -458,6 +458,32 @@ def test_health_reports_real_neon_and_turso_connectivity(monkeypatch):
     assert connection.closed is True
 
 
+def test_health_exposes_safe_neon_sqlstate_diagnostic(monkeypatch):
+    import sys
+
+    class FakeProgrammingError(Exception):
+        sqlstate = "42501"
+
+    class FakeConnection:
+        def execute(self, sql):
+            raise FakeProgrammingError("sensitive database message")
+
+        def close(self):
+            pass
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unit.test/aarohi")
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: False)
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=lambda *a, **k: FakeConnection()))
+
+    response = client.get("/api/health")
+    data = response.json()
+
+    assert data["neon_connection"] == "unavailable"
+    assert data["neon_error_type"] == "FakeProgrammingError"
+    assert data["neon_error_code"] == "42501"
+    assert "sensitive database message" not in response.text
+
+
 def test_health_distinguishes_configured_but_unavailable_neon(monkeypatch):
     import sys
 
