@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-12-03  
-Code revision under audit: `9e556e1654f94496cb674134e128ded09685a12e`
+Last audited: 2026-12-07  
+Code revision under audit: `eebabdb0423c1a1e373e87874bb4523a0cbb825c` (tracker-only revision; application code deployed unchanged)
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -182,3 +182,25 @@ Status meanings:
 - Live multi-country news quality, article publication-date/original-publisher URL correctness, live AI provider responses, live third-party webpage retrieval, real Android/browser interactions, and actual cloud Python execution were not run. Tensorlake remote execution remains guarded by both a server-side key and explicit `TENSORLAKE_ZERO_COST_CONFIRMED=true`; no quota was assumed free and no remote execution was attempted.
 - Feature status: backend deployment VERIFIED; frontend deployment VERIFIED; CI VERIFIED; backend external health PARTIAL; mobile/Android PARTIAL; AI providers and live chat PARTIAL; global research/news PARTIAL; live webpage reader PARTIAL (mocked parser/fetch coverage only); public GitHub reader PARTIAL; cloud Python sandbox NOT TESTED; workspace/profile persistence PARTIAL; chat backup/export-import PARTIAL; security/CORS/rate limits and performance PARTIAL.
 - Cost/safety: backend remains on Render Free and frontend remains a static site. No secrets, environment variables, plans, billing settings, or dependencies were changed; no paid provider call or sandbox execution was made.
+
+
+## Current audit evidence (2026-12-07)
+
+- Re-read the live `main` tree, service configuration, deployment history, recent Render logs, and CI for the latest tracker revision. The tracker had fallen behind the actual repository state: its header still said last audited 2026-12-03 and cited an older code revision. This entry supersedes that stale header evidence.
+- Current main HEAD before this tracker-only update was `eebabdb0423c1a1e373e87874bb4523a0cbb825c` (2026-12-06 tracker commit). GitHub Actions push run [#47602430513](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/47602430513), run number 290, completed successfully.
+- Render's latest deploy history shows both services deployed `eebabdb` successfully on 2026-12-06: backend deploy `dep-dcad783tqb8s73fv2660` and frontend deploy `dep-dcad78btqb8s73fv26m0`. Both services are configured for automatic deploys from `main`; backend remains on the Free plan.
+- Backend logs show Uvicorn startup complete on port 10000, Render's root `HEAD /` and `GET /` probes returned 200, and a real Render request to `GET /api/health` returned HTTP 200 on 2026-12-06. However, the same application log records `Aarohi Neon health check failed: ProgrammingError` with the sanitized hint that the driver rejected a connection option or connection-string parameter. Thus the HTTP route responds, but the configured PostgreSQL/Neon connection is NOT healthy. The URL/value was not read or exposed. Do not infer that durable cloud memory/workspace is working from the HTTP 200.
+- Render backend service configuration still has an empty live `healthCheckPath`, despite `render.yaml` declaring `/api/health`. The Blueprint file does not automatically prove that the existing service setting was applied. No service setting was changed during this audit.
+- Frontend deployment succeeded, but its build logs unexpectedly show Python package installation (including backend dependencies) before the empty build command is skipped. This is unnecessary work for a static site publishing `static`; it remains a build-efficiency issue. No Render static-site settings were changed.
+- Independent browser/web fetches of the public backend health URL and frontend URL were attempted from this audit runtime but were inaccessible. The Render request log is the available live evidence for `/api/health`; no independent client response is claimed.
+- No new application-code defect could be safely reproduced in this run. In particular, the Neon failure appears tied to the configured connection string/options; without exposing or inspecting secret values, changing connection-string parameters blindly would risk breaking the deployment. No code change, secret change, environment-variable change, provider call, or sandbox execution was made.
+- Current status correction: backend and frontend deployments are VERIFIED at revision `eebabdb`; CI is VERIFIED at run #290; backend HTTP health route is VERIFIED as returning 200 in Render request logs, but database connectivity is PARTIAL/FAILED; durable PostgreSQL memory/workspace remains PARTIAL and must not be described as working until `neon_connection=connected` is observed.
+- Cost guardrails remain intact: backend Render plan is Free; no paid upgrades, paid dependencies, paid API calls, or sandbox runs were initiated.
+
+## Updated next priorities (2026-12-07)
+
+1. Resolve the PostgreSQL connection failure safely by checking the configured Neon connection-string format in the hosting dashboard without copying credentials into chat or logs; then verify a successful `SELECT 1` health check and profile/workspace read-after-write.
+2. Apply or deliberately configure the backend service's health-check path only after verifying the intended live service setting; `render.yaml` alone is not proof.
+3. Remove unnecessary Python dependency installation from the static-site build using the actual Render static-site build configuration, if the service supports a safe configuration update.
+4. Verify a deployed global-news query with original publisher URLs, actual publication dates, and at least eight country buckets; mocked tests do not satisfy this.
+5. Continue live webpage-reader, AI-provider, browser/mobile backup/download, and zero-cost Python sandbox verification. Do not infer provider free quota or enable remote sandbox execution without current $0 confirmation.
