@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-12-07  
-Code revision under audit: `eebabdb0423c1a1e373e87874bb4523a0cbb825c` (tracker-only revision; application code deployed unchanged)
+Last audited: 2026-12-08  
+Code revision under audit: a54082127c935b58424b0b3ac2e51aa5da25388a (PostgreSQL diagnostic improvement; CI and Render rollout still in progress)
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -204,3 +204,25 @@ Status meanings:
 3. Remove unnecessary Python dependency installation from the static-site build using the actual Render static-site build configuration, if the service supports a safe configuration update.
 4. Verify a deployed global-news query with original publisher URLs, actual publication dates, and at least eight country buckets; mocked tests do not satisfy this.
 5. Continue live webpage-reader, AI-provider, browser/mobile backup/download, and zero-cost Python sandbox verification. Do not infer provider free quota or enable remote sandbox execution without current $0 confirmation.
+
+## Current audit evidence (2026-12-08)
+
+- Re-read the current main-branch tracker, Render Blueprint, Dockerfile, dependency manifest, backend source, health tests, test inventory, and CI workflow. The current source has a /api/health check that returns HTTP 200 even when PostgreSQL is unavailable; database state is separately reported in neon_connection. Render's live backend healthCheckPath is still empty although render.yaml declares /api/health.
+- Independently rechecked Render service configuration: backend service srv-dbj1f23bc2fs73bj179g is active, on the Free plan, auto-deploying from main, with an empty live healthCheckPath. Frontend service srv-dbk5bm0u01pc7393jgtg is an active static site publishing static, auto-deploying from main.
+- Confirmed the previous revision 00cea90 is deployed successfully to both services. Backend logs show Uvicorn startup complete on port 10000 and Render root HEAD/GET probes returning 200. The previous backend health request log from 2026-12-06 shows HTTP 200 while the same check logged a PostgreSQL ProgrammingError; this proves HTTP liveness is not database readiness. No raw DSN or secret was accessed.
+- Confirmed the previous production failure was still too vague to guide a safe fix. Added a diagnostic-only helper that extracts just the identifier of a libpq-style invalid connection option message (for example, the option name) and never returns its value, DSN, username, password, hostname, or raw exception. Unrecognized ProgrammingError messages retain the generic redacted hint.
+- Added a regression test that expects the safe option name and continues to assert that DSN credentials are absent, plus a test that unknown driver messages remain fully redacted. Updated code commits: 3255a75 (diagnostic helper), c522ef7 (tests), and a540821 (corrected regex matcher). A local isolated Python regex check matched single- and double-quoted option names and did not match arbitrary error text; this is not a substitute for CI.
+- GitHub Actions runs #292, #293, and #294 were still in progress at the time of this audit; dependency installation was running and test steps had not started. Do not claim the new suite passed until a completed successful run is observed. The last completed run on the previous tracker revision is #291, successful.
+- Render auto-deploy was triggered by the code commits. Backend and frontend deploys for 3255a75 were in progress and deploys for a540821 were queued at the time of this audit. The current production app therefore still needs rollout verification; do not claim the diagnostic change is live.
+- The static-site build log again shows Render installing the repository-root Python requirements (including backend-only dependencies) before skipping the empty build command. The current static-site settings expose an empty build command and publish path static; the available Render controls do not provide a safe update operation for an existing static site's root directory/build settings. No service configuration was changed.
+- External web fetches of the backend /api/health and frontend root were inaccessible from this audit environment. Render's prior request logs provide the available health-route evidence; no independent external HTTP response is claimed.
+- No live AI-provider request, global-news query, third-party webpage read, or cloud Python execution was made. Actual multi-country news output, original publisher URLs and dates, live reader behavior, real-device UI, workspace persistence, and cloud sandbox remain unverified. Cloud Python remains guarded by the explicit zero-cost confirmation; no provider quota was assumed free.
+- Cost/safety: backend remains on Render Free; frontend remains a static site. No secrets, environment variables, plans, billing settings, paid dependencies, paid API calls, or sandbox executions were changed or initiated.
+
+## Updated next priorities (2026-12-08)
+
+1. Wait for CI runs #292-#294 and the corresponding Render deploys; verify the final deployed commit before calling the new diagnostic live.
+2. Once deployed, read /api/health through Render request logs and check whether the safe diagnostic names the rejected option; use only the option name to guide a dashboard-side correction, never copy connection strings into chat or logs.
+3. After the connection option is corrected by the owner in the hosting dashboard, verify SELECT 1, then profile/workspace save-read-delete and cross-device persistence. Do not mark durable memory/workspace VERIFIED before this.
+4. Configure the actual backend service health-check path and eliminate root Python dependency installation from the static site only if a safe supported service-settings operation becomes available.
+5. Continue live multi-country news, webpage-reader, AI-provider, browser/mobile backup/download, security, and zero-cost sandbox verification.
