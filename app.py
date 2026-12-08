@@ -74,12 +74,22 @@ MAX_WORKSPACE_FILES = 10
 MAX_WORKSPACE_FILE_BYTES = 16_384
 MAX_WORKSPACE_TOTAL_BYTES = 65_536
 
+def _normalized_database_url(env_name: str) -> str:
+    """Read a database URL while tolerating dotenv-style surrounding quotes."""
+    value = os.getenv(env_name, "").strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        value = value[1:-1].strip()
+    return value
+
+
 def _workspace_database_urls() -> list[str]:
-    # Prefer the explicitly named Neon URL, then fall back to the standard Render/Postgres URL.
-    # This prevents an unrelated/stale DATABASE_URL from shadowing a valid Neon connection.
+    # Prefer the explicit Neon URL, then standard and pooled Postgres URLs.
+    # Some deployment dashboards receive dotenv-style quoted values; strip only
+    # one matching pair of surrounding quotes, never alter URL contents.
     candidates = [
-        os.getenv("NEON_DATABASE_URL", "").strip(),
-        os.getenv("DATABASE_URL", "").strip(),
+        _normalized_database_url("NEON_DATABASE_URL"),
+        _normalized_database_url("DATABASE_URL"),
+        _normalized_database_url("DATABASE_URL_POOLED"),
     ]
     return list(dict.fromkeys(value for value in candidates if value))
 
@@ -91,8 +101,8 @@ def _workspace_database_url() -> str:
 
 def _workspace_database_url_diagnostics() -> dict:
     """Return only the selected environment-variable name and URL query-key names."""
-    for env_name in ("NEON_DATABASE_URL", "DATABASE_URL"):
-        raw_url = os.getenv(env_name, "").strip()
+    for env_name in ("NEON_DATABASE_URL", "DATABASE_URL", "DATABASE_URL_POOLED"):
+        raw_url = _normalized_database_url(env_name)
         if not raw_url:
             continue
         try:
