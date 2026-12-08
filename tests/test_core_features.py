@@ -925,6 +925,44 @@ def test_tensorlake_remote_execution_requires_explicit_zero_cost_confirmation(mo
 
 
 
+def test_database_url_normalizes_dotenv_quotes_and_supports_pooled_fallback(monkeypatch):
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        '"postgresql://quoted-user:quoted-password@db.example/app?sslmode=require"',
+    )
+    monkeypatch.setenv(
+        "DATABASE_URL_POOLED",
+        "postgresql://pool-user:pool-password@pool.example/app?sslmode=require",
+    )
+    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
+
+    assert aarohi._workspace_database_urls() == [
+        "postgresql://quoted-user:quoted-password@db.example/app?sslmode=require",
+        "postgresql://pool-user:pool-password@pool.example/app?sslmode=require",
+    ]
+    assert aarohi._workspace_database_url_diagnostics() == {
+        "source": "DATABASE_URL",
+        "query_keys": ["sslmode"],
+    }
+
+
+def test_database_url_pooled_is_used_when_primary_url_is_missing(monkeypatch):
+    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv(
+        "DATABASE_URL_POOLED",
+        "postgresql://pool-user:pool-password@pool.example/app?sslmode=require",
+    )
+
+    assert aarohi._workspace_database_urls() == [
+        "postgresql://pool-user:pool-password@pool.example/app?sslmode=require"
+    ]
+    assert aarohi._workspace_database_url_diagnostics() == {
+        "source": "DATABASE_URL_POOLED",
+        "query_keys": ["sslmode"],
+    }
+
+
 def test_health_exposes_only_database_url_source_and_query_key_names(monkeypatch):
     import sys
 
