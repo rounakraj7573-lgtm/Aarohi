@@ -483,6 +483,23 @@ async def list_providers(request: Request):
     return {"providers": configured_providers()}
 
 
+def _safe_database_error_hint(exc: Exception) -> str:
+    """Expose only a rejected connection-option name, never its value or DSN."""
+    message = str(exc)
+    match = re.search(
+        r"invalid connection option\\s+['\\\"]([A-Za-z_][A-Za-z0-9_]*)['\\\"]",
+        message,
+        flags=re.IGNORECASE,
+    )
+    if match:
+        option = match.group(1)
+        return (
+            f"Database driver rejected connection parameter '{option}'. "
+            "Check its spelling and driver support in the hosting dashboard; the value is hidden."
+        )
+    return "Driver rejected a connection option or connection-string parameter."
+
+
 @app.get("/api/health")
 async def health():
     providers = configured_providers()
@@ -510,7 +527,7 @@ async def health():
                 if neon_error_code:
                     neon_error_hint = "PostgreSQL rejected the request (SQLSTATE available)."
                 elif "ProgrammingError" in neon_error_type:
-                    neon_error_hint = "Driver rejected a connection option or connection-string parameter."
+                    neon_error_hint = _safe_database_error_hint(exc)
                 elif neon_error_type in ("OperationalError", "InterfaceError"):
                     neon_error_hint = "Could not establish a network/database session; verify the Neon host, port, TLS and allowlist settings."
                 else:
