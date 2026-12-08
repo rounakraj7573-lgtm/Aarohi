@@ -482,10 +482,39 @@ def test_health_redacts_neon_connection_error_hint(monkeypatch):
 
     assert data["neon_connection"] == "unavailable"
     assert data["neon_error_type"] == "FakeProgrammingError"
-    assert data["neon_error_hint"] == "Driver rejected a connection option or connection-string parameter."
+    assert data["neon_error_hint"] == (
+        "Database driver rejected connection parameter 'sslmode'. "
+        "Check its spelling and driver support in the hosting dashboard; the value is hidden."
+    )
     assert "private-password" not in response.text
     assert "private-user" not in response.text
     assert "private-db" not in response.text
+
+
+def test_health_does_not_echo_unrecognized_programming_error(monkeypatch):
+    import sys
+
+    class FakeProgrammingError(Exception):
+        sqlstate = None
+
+    class FakeConnection:
+        def execute(self, sql):
+            raise FakeProgrammingError("sensitive driver details private-token-123")
+
+        def close(self):
+            pass
+
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unit.test/aarohi")
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: False)
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=lambda *a, **k: FakeConnection()))
+
+    response = client.get("/api/health")
+    data = response.json()
+
+    assert data["neon_connection"] == "unavailable"
+    assert data["neon_error_hint"] == "Driver rejected a connection option or connection-string parameter."
+    assert "private-token-123" not in response.text
+    assert "sensitive driver details" not in response.text
 
 
 def test_health_exposes_safe_neon_sqlstate_diagnostic(monkeypatch):
