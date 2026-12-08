@@ -922,3 +922,48 @@ def test_tensorlake_remote_execution_requires_explicit_zero_cost_confirmation(mo
     monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key-not-a-real-secret")
     monkeypatch.setenv("TENSORLAKE_ZERO_COST_CONFIRMED", "true")
     assert aarohi._tensorlake_zero_cost_enabled() is True
+
+
+
+def test_health_exposes_only_database_url_source_and_query_key_names(monkeypatch):
+    import sys
+
+    secret_dsn = (
+        "postgresql://private-user:private-password@db.example/private-db"
+        "?sslmode=require&channel_binding=require&options=private-value"
+    )
+    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
+    monkeypatch.setenv("DATABASE_URL", secret_dsn)
+    monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: False)
+
+    class FakeConnection:
+        def execute(self, sql):
+            raise aarohi.HTTPException(status_code=503, detail="unavailable")
+
+        def close(self):
+            pass
+
+    class FakeProgrammingError(Exception):
+        sqlstate = None
+
+    class FailingConnection:
+        def execute(self, sql):
+            raise FakeProgrammingError("unrecognized driver parameter")
+
+        def close(self):
+            pass
+
+    monkeypatch.setitem(
+        sys.modules,
+        "psycopg",
+        SimpleNamespace(connect=lambda *a, **k: FailingConnection()),
+    )
+    response = client.get("/api/health")
+    data = response.json()
+
+    assert data["neon_url_source"] == "DATABASE_URL"
+    assert data["neon_url_query_keys"] == ["channel_binding", "options", "sslmode"]
+    assert "private-user" not in response.text
+    assert "private-password" not in response.text
+    assert "private-value" not in response.text
+    assert "db.example" not in response.text
