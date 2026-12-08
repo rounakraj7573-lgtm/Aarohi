@@ -487,7 +487,7 @@ def _safe_database_error_hint(exc: Exception) -> str:
     """Expose only a rejected connection-option name, never its value or DSN."""
     message = str(exc)
     match = re.search(
-        r"invalid connection option\\s+['\\\"]([A-Za-z_][A-Za-z0-9_]*)['\\\"]",
+        r"""invalid connection option\s+['"]([A-Za-z_][A-Za-z0-9_]*)['"]""",
         message,
         flags=re.IGNORECASE,
     )
