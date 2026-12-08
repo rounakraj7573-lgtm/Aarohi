@@ -12,7 +12,7 @@ from email.utils import parsedate_to_datetime
 import httpx
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
-from urllib.parse import urlparse, urljoin, unquote, quote
+from urllib.parse import urlparse, urljoin, unquote, quote, parse_qsl
 from collections import defaultdict, deque
 from typing import Literal
 
@@ -87,6 +87,23 @@ def _workspace_database_urls() -> list[str]:
 def _workspace_database_url() -> str:
     urls = _workspace_database_urls()
     return urls[0] if urls else ""
+
+
+def _workspace_database_url_diagnostics() -> dict:
+    """Return only the selected environment-variable name and URL query-key names."""
+    for env_name in ("NEON_DATABASE_URL", "DATABASE_URL"):
+        raw_url = os.getenv(env_name, "").strip()
+        if not raw_url:
+            continue
+        try:
+            query_keys = sorted({
+                key for key, _value in parse_qsl(urlparse(raw_url).query, keep_blank_values=True)
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key)
+            })
+        except Exception:
+            query_keys = []
+        return {"source": env_name, "query_keys": query_keys}
+    return {"source": None, "query_keys": []}
 
 
 def _workspace_db_connect():
@@ -556,6 +573,9 @@ async def health():
         # fall back to device-local storage when a configured Neon database is down.
         "workspace_storage": "postgresql_configured" if database_url else "temporary_memory",
         "neon_storage": "configured" if database_url else "not_configured",
+        # These names help diagnose DSN configuration without disclosing credentials or values.
+        "neon_url_source": _workspace_database_url_diagnostics()["source"],
+        "neon_url_query_keys": _workspace_database_url_diagnostics()["query_keys"],
         "neon_connection": neon_connection,
         "neon_error_type": neon_error_type,
         "neon_error_code": neon_error_code,
