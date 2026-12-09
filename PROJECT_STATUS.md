@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-12-08  
-Code revision under audit: a54082127c935b58424b0b3ac2e51aa5da25388a (PostgreSQL diagnostic improvement; CI and Render rollout still in progress)
+Last audited: 2026-12-09  
+Code revision under audit: e065c55e1fe594d455230d61b32a00fc6f58739a (PostgreSQL URL normalization and pooled fallback; CI and both Render deployments verified)
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -10,9 +10,9 @@ Status meanings:
 
 | Area | Status | Evidence and remaining work |
 |---|---|---|
-| Backend deployment | VERIFIED | Application revision `9e556e1` and tracker revision `af7e976` were deployed successfully on 2026-12-03. Latest backend build succeeded; the application revision logs show startup complete, Uvicorn on port 10000, and Render root `HEAD /` plus `GET /` returning 200. |
-| Frontend deployment | VERIFIED | Static-site deployment for tracker revision `af7e976` reached `live` on 2026-12-03. Real browser and Android interaction testing is still outstanding. |
-| Backend health | PARTIAL | CI TestClient `/api/health` passes and the route is public; latest Render logs on 2026-12-02 show application startup complete, Uvicorn listening on port 10000, and root `HEAD /` plus `GET /` 200. External curl/web fetches of `/api/health` and the frontend root failed DNS resolution in this audit runtime. Render's configured healthCheckPath remains empty, so the live external health endpoint is not independently verified. |
+| Backend deployment | VERIFIED | Render deployment `dep-dcbsrr49dcis73eojql0` for application commit `e065c55` reached `live` on 2026-12-08; service remains on the Free plan. A fresh runtime HTTP probe was unavailable in this audit. |
+| Frontend deployment | VERIFIED | Static-site deployment `dep-dcbsrr2skpls73ft7vi0` for commit `e065c55` reached `live` on 2026-12-08; service publishes `static`. Real browser and Android interaction testing remains outstanding. |
+| Backend health | PARTIAL | CI includes the health route tests; Render service configuration still has an empty `healthCheckPath` despite `render.yaml` specifying `/api/health`. Direct public fetch of `/api/health` and frontend root failed in this audit runtime. No fresh runtime/request log records were returned for the inspected Dec 2–9 window; do not infer endpoint success from deployment status. |
 | Frontend/mobile UI | PARTIAL | JavaScript syntax, mobile viewport/safe-area/reduced-motion source checks, and 4 executable frontend routing behavior tests pass. No real Android/browser interaction session or accessibility audit yet. |
 | AI providers | PARTIAL | Provider allowlist/configuration checks and mocked provider chat tests pass. Live provider responses, current free quotas, and provider-specific failure/retry behavior are not verified. No paid calls were made. |
 | Chat | PARTIAL | Chat route and Aarohi identity behavior have mocked tests. A live model conversation has not been verified in this audit. |
@@ -226,3 +226,24 @@ Status meanings:
 3. After the connection option is corrected by the owner in the hosting dashboard, verify SELECT 1, then profile/workspace save-read-delete and cross-device persistence. Do not mark durable memory/workspace VERIFIED before this.
 4. Configure the actual backend service health-check path and eliminate root Python dependency installation from the static site only if a safe supported service-settings operation becomes available.
 5. Continue live multi-country news, webpage-reader, AI-provider, browser/mobile backup/download, security, and zero-cost sandbox verification.
+
+## Current audit evidence (2026-12-09)
+
+- Inspected the current main-branch project tracker and backend source, Render service configurations, latest deployments/events/logs, and GitHub Actions for the deployed commit.
+- Current deployed application commit is `e065c55e1fe594d455230d61b32a00fc6f58739a` ("Test quoted and pooled Postgres URL handling"). The immediately preceding commit `73705f3612f6498144da5be39da2140a16dbfed1` is titled "Normalize quoted Postgres URLs and support pooled fallback". The current backend source includes PostgreSQL URL normalization/fallback diagnostics and redacts connection details; remote Python execution remains gated behind both a key and explicit `TENSORLAKE_ZERO_COST_CONFIRMED=true`.
+- GitHub Actions push run [#299](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/48029897356) for `e065c55` completed successfully. Its single test job reports successful dependency install, backend compilation, frontend JavaScript syntax, frontend behavior tests, and backend tests. The job summary did not expose individual test counts in the metadata returned here.
+- Render confirms backend deploy `dep-dcbsrr49dcis73eojql0` and frontend deploy `dep-dcbsrr2skpls73ft7vi0` for `e065c55` both reached `live` on 2026-12-08. Backend service is still Free; frontend is a static site publishing `static`.
+- Backend Render service configuration still has an empty `healthCheckPath`, while the repository Blueprint specifies `/api/health`. No supported safe Render service-settings update operation was available in this run; no service configuration was changed.
+- Direct public fetches of `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com` failed in the audit network. Render log queries for backend runtime errors/warnings and request paths returned no records for the inspected window, so no live HTTP status or database connection success is claimed.
+- The frontend Render build log for the Dec 8 deploy confirms it installed the repository-root Python requirements (including backend-only packages such as LiteLLM and Tensorlake) even though the static-site build command is empty and the publish path is `static`. This is unnecessary build work; no safe static-site configuration update operation was available.
+- No fresh Neon `SELECT 1`, persistent memory/workspace operation, live provider chat, real global-news query, live webpage read, or remote Python sandbox execution was performed. The recent PostgreSQL URL normalization/fallback commits have CI and deployment evidence, but the production database connection remains unverified.
+- Status: backend/frontend deployment VERIFIED at the Render deployment-event level; CI VERIFIED for `e065c55`; backend external health, PostgreSQL persistence, live news, live reader, AI providers, and device workflows remain PARTIAL; cloud Python sandbox remains NOT TESTED.
+- Cost/safety: no secrets or environment variables were read or changed; no billing, plan, paid dependency, paid API, or sandbox action was initiated. Backend remains on Render Free.
+
+## Updated next priorities (2026-12-09)
+
+1. Verify the live `/api/health` response from a reachable external client and configure Render's service health path only through a supported safe service-settings control.
+2. Inspect the latest redacted PostgreSQL diagnostic after the URL normalization/pool fallback deployment; then verify `SELECT 1` and a complete profile/workspace persistence cycle without exposing connection strings.
+3. Remove Python dependency installation from the static frontend build only after confirming the exact Render static-site build settings and a safe supported update path.
+4. Run a deployed multi-country news query and validate publisher dates, original article URLs, and country diversity; separately verify live-page extraction versus search-snippet fallback.
+5. Continue browser/mobile export/import and workspace persistence testing. Keep remote Python sandbox disabled unless its actual allowance is verified as ₹0.
