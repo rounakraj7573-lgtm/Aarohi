@@ -12,7 +12,7 @@ from email.utils import parsedate_to_datetime
 import httpx
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
-from urllib.parse import urlparse, urljoin, unquote, quote, parse_qsl
+from urllib.parse import urlparse, urljoin, unquote, quote, parse_qsl, urlencode
 from collections import defaultdict, deque
 from typing import Literal
 
@@ -94,6 +94,28 @@ def _workspace_database_urls() -> list[str]:
     return list(dict.fromkeys(value for value in candidates if value))
 
 
+def _workspace_database_connection_candidates() -> list[str]:
+    """Try original DSNs first, then a TLS-required variant without optional channel binding."""
+    candidates = []
+    for url in _workspace_database_urls():
+        candidates.append(url)
+        try:
+            parsed = urlparse(url)
+            query = parse_qsl(parsed.query, keep_blank_values=True)
+            if any(key.lower() == "channel_binding" for key, _value in query):
+                compatible_query = [
+                    (key, value) for key, value in query
+                    if key.lower() != "channel_binding"
+                ]
+                compatible_url = parsed._replace(query=urlencode(compatible_query)).geturl()
+                if compatible_url not in candidates:
+                    candidates.append(compatible_url)
+        except Exception:
+            # Keep the original candidate; never break workspace startup on diagnostics.
+            pass
+    return candidates
+
+
 def _workspace_database_url() -> str:
     urls = _workspace_database_urls()
     return urls[0] if urls else ""
@@ -117,7 +139,7 @@ def _workspace_database_url_diagnostics() -> dict:
 
 
 def _workspace_db_connect():
-    urls = _workspace_database_urls()
+    urls = _workspace_database_connection_candidates()
     if not urls:
         return None
     import psycopg
@@ -538,7 +560,7 @@ async def health():
     neon_error_hint = None
     if database_urls:
         import psycopg
-        for candidate_url in database_urls:
+        for candidate_url in _workspace_database_connection_candidates():
             connection = None
             try:
                 connection = psycopg.connect(candidate_url, connect_timeout=5)
