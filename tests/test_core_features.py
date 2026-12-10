@@ -249,7 +249,7 @@ def test_restricted_python_rejects_resource_exhaustion_inputs():
     with pytest.raises(ValueError, match="Only basic numeric and text operations"):
         aarohi.run_safe_python('print(1 + "not a number")')
     with pytest.raises(ValueError, match="too deeply|too complex"):
-        aarohi.run_safe_python("print(" + "(" * 50 + "1" + ")" * 50 + ")")
+        aarohi.run_safe_python("print(" + "-" * 50 + "1" + ")")
 
 
 def test_tensorlake_runner_requires_explicit_zero_cost_confirmation(monkeypatch):
