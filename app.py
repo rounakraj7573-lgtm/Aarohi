@@ -350,7 +350,7 @@ async def get_cloud_profile(request: Request):
 async def save_cloud_profile(payload: CloudProfileInput, request: Request):
     require_access(request)
     check_rate_limit(request.client.host if request.client else "unknown")
-    if not _workspace_database_url():
+    if not _workspace_storage_configured():
         raise HTTPException(status_code=503, detail="Cloud memory is not configured. Local memory and backups remain available.")
     safe_sessions = []
     total_bytes = len(payload.memory.encode("utf-8"))
@@ -390,7 +390,7 @@ async def list_workspace_files(request: Request):
     if _workspace_storage_configured():
         files = _workspace_db_load(key)
         return {"files": [{"name": name, "size": len(content.encode("utf-8"))} for name, content in sorted(files.items())],
-                "temporary": False, "storage": "postgresql"}
+                "temporary": False, "storage": _workspace_storage_kind()}
     files = _workspace_files[key]
     return {"files": [{"name": name, "size": len(content.encode("utf-8"))} for name, content in sorted(files.items())],
             "temporary": True, "storage": "memory", "note": "Files are held in server memory and may be cleared on restart or redeploy."}
@@ -417,7 +417,7 @@ async def write_workspace_file(payload: WorkspaceFileInput, request: Request):
     key = workspace_key(request)
     if _workspace_storage_configured():
         size = _workspace_db_save(key, name, payload.content)
-        return {"saved": True, "name": name, "size": size, "temporary": False, "storage": "postgresql"}
+        return {"saved": True, "name": name, "size": size, "temporary": False, "storage": _workspace_storage_kind()}
     files = _workspace_files[key]
     if name not in files and len(files) >= MAX_WORKSPACE_FILES:
         raise HTTPException(status_code=413, detail="Workspace file limit reached (10 files).")
