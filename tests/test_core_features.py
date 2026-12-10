@@ -200,6 +200,8 @@ def test_restricted_python_rejects_resource_exhaustion_inputs():
         aarohi.run_safe_python('print("x" * 2001)')
     with pytest.raises(ValueError, match="Number too large"):
         aarohi.run_safe_python("print(" + ("9" * 30) + ")")
+    with pytest.raises(ValueError, match="Only basic numeric and text operations"):
+        aarohi.run_safe_python('print(1 + "not a number")')
     with pytest.raises(ValueError, match="too deeply|too complex"):
         aarohi.run_safe_python("print(" + "(" * 50 + "1" + ")" * 50 + ")")
 
