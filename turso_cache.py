@@ -1,8 +1,7 @@
-"""Optional Turso cache for public search results.
+"""Turso primary storage for Aarohi user data plus an optional public-search cache.
 
-Neon/PostgreSQL remains the only canonical store for user memory, chats and files.
-This module stores no user profile or private conversation history. If Turso is
-missing or unavailable, reads/writes fail open and live search continues.
+Turso stores user memory, chat history and workspace files when configured.
+The search cache remains isolated from private user data.
 """
 from __future__ import annotations
 
@@ -64,6 +63,45 @@ def check_turso_connection() -> bool:
             except Exception:
                 pass
 
+
+class TursoPrimaryConnection:
+    """DB-API adapter for the SQL subset shared by Aarohi storage code."""
+
+    def __init__(self):
+        self.connection = _client()
+
+    @staticmethod
+    def _sqlite_sql(sql: str) -> str:
+        import re
+        sql = sql.replace("JSONB", "TEXT").replace("TIMESTAMPTZ", "TEXT")
+        sql = re.sub(r"::jsonb\\b", "", sql, flags=re.IGNORECASE)
+        sql = re.sub(r"NOW\\(\\)", "CURRENT_TIMESTAMP", sql, flags=re.IGNORECASE)
+        sql = re.sub(r"octet_length\\(content\\)", "length(CAST(content AS BLOB))", sql, flags=re.IGNORECASE)
+        return sql.replace("%s", "?")
+
+    def execute(self, sql: str, params=()):
+        return self.connection.execute(self._sqlite_sql(sql), tuple(params or ()))
+
+    def commit(self):
+        return self.connection.commit()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        try:
+            if exc_type is None:
+                self.connection.commit()
+        finally:
+            self.connection.close()
+        return False
+
+
+def connect_turso_primary() -> TursoPrimaryConnection:
+    """Open the canonical Turso database for user data."""
+    if not turso_cache_configured():
+        raise RuntimeError("Turso primary storage is not configured.")
+    return TursoPrimaryConnection()
 
 def get_cached_search(query: str) -> list[dict[str, Any]] | None:
     if not turso_cache_configured():
