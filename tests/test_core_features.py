@@ -39,6 +39,52 @@ def test_health_response_has_no_store_and_security_headers():
     assert response.headers["x-content-type-options"] == "nosniff"
 
 
+def test_search_intent_does_not_force_web_for_normal_questions():
+    assert aarohi._explicit_search_intent("Explain how a black hole works") is False
+    assert aarohi._explicit_search_intent("Calculate 87543 * 2947") is False
+    assert aarohi._explicit_search_intent("Explain this without using web search") is False
+    assert aarohi._explicit_search_intent("Find the latest news about AI") is True
+    assert aarohi._explicit_search_intent("Search the web for Python documentation") is True
+
+
+def test_global_news_search_uses_bounded_country_sweep_and_deduplicates(monkeypatch):
+    calls = []
+
+    def fake_country_search(query, rss_edition=None):
+        calls.append((query, rss_edition))
+        country = query.split()[0]
+        return [{
+            "title": country + " headline",
+            "href": "https://news.example/" + country.lower(),
+            "published_at": "2026-12-10T07:00:00+00:00",
+            "publisher": "news.example",
+        }]
+
+    monkeypatch.setattr(aarohi, "_run_web_search_single", fake_country_search)
+    results = aarohi._run_web_search_uncached("10 important news stories from around the world published in the last 7 days")
+
+    assert len(calls) == 12
+    assert len(results) == 10
+    assert len({item["country_query"] for item in results}) == 10
+    assert len({item["href"] for item in results}) == 10
+    assert all(item["continent_query"] for item in results)
+
+
+def test_global_news_search_does_not_duplicate_syndicated_articles(monkeypatch):
+    def fake_country_search(query, rss_edition=None):
+        return [{
+            "title": "Syndicated headline",
+            "href": "https://publisher.example/shared-story",
+            "published_at": "2026-12-10T07:00:00+00:00",
+        }]
+
+    monkeypatch.setattr(aarohi, "_run_web_search_single", fake_country_search)
+    results = aarohi._run_web_search_uncached("important worldwide news last 7 days")
+
+    assert len(results) == 1
+    assert results[0]["country_query"] == aarohi._WORLD_NEWS_TARGETS[0][0]
+
+
 def test_homepage_head_probe_returns_success_without_body():
     response = client.head("/")
     assert response.status_code == 200
