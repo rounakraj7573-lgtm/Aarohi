@@ -726,13 +726,15 @@ def _resolve_search_redirect_url(raw_url: str):
         if (initial.hostname or "").lower() not in _SEARCH_REDIRECT_HOSTS:
             return current_url
         headers = {"User-Agent": "Mozilla/5.0 (compatible; AarohiResearch/1.0)"}
-        with httpx.Client(timeout=httpx.Timeout(4.0), follow_redirects=False, headers=headers) as client:
-            for hop in range(5):
+        # Redirects are bounded tightly: a slow Google/Bing wrapper must not
+        # consume the entire agent request deadline for each country feed.
+        with httpx.Client(timeout=httpx.Timeout(1.8), follow_redirects=False, headers=headers) as client:
+            for hop in range(3):
                 _validate_public_http_url(current_url)
                 with client.stream("GET", current_url) as response:
                     if response.status_code in (301, 302, 303, 307, 308):
                         location = response.headers.get("location")
-                        if not location or hop == 4:
+                        if not location or hop == 2:
                             return None
                         current_url = urljoin(current_url, location)
                         continue
@@ -1061,7 +1063,7 @@ def _run_web_search_single(query: str, rss_edition=None):
     collected = []
     provider_stats = defaultdict(lambda: {"received": 0, "accepted": 0, "rejected": 0, "undated": 0, "outside_window": 0})
 
-    redirect_budget = {"remaining": 8}
+    redirect_budget = {"remaining": 3}
 
     def add_candidates(items, provider):
         stats = provider_stats[provider]
@@ -1102,6 +1104,11 @@ def _run_web_search_single(query: str, rss_edition=None):
                 stats["rejected"] += 1
                 continue
             candidate["href"] = str(candidate.get("href") or candidate.get("url") or "").strip()
+            if not str(candidate.get("publisher") or "").strip():
+                # When an RSS feed omits its source tag, expose the article host
+                # as a transparent domain label rather than inventing a publisher.
+                article_host = (urlparse(candidate["href"]).hostname or "").lower()
+                candidate["publisher"] = article_host.removeprefix("www.")
             if published is not None:
                 candidate["published_at"] = published.isoformat()
                 candidate["_published_dt"] = published
@@ -1421,11 +1428,15 @@ def _run_web_search_uncached(query: str):
 
         # Query a balanced set of countries independently. Keep concurrency
         # bounded so a wider geographic sweep does not overload free providers.
-        with ThreadPoolExecutor(max_workers=min(len(_WORLD_NEWS_TARGETS), 12)) as pool:
-            groups = list(pool.map(search_country, _WORLD_NEWS_TARGETS))
+        # A balanced 12-country sweep covers all inhabited regions while
+        # keeping the no-key providers inside the agent's 30-second deadline.
+        # The full country catalog remains available for future rotation.
+        search_targets = _WORLD_NEWS_TARGETS[:12]
+        with ThreadPoolExecutor(max_workers=min(len(search_targets), 8)) as pool:
+            groups = list(pool.map(search_country, search_targets))
         output = []
         seen_article_urls = set()
-        for (country, continent, _edition), group in zip(_WORLD_NEWS_TARGETS, groups):
+        for (country, continent, _edition), group in zip(search_targets, groups):
             # A syndicated story can appear in several regional editions. Keep
             # each publisher article once and select the next valid story for
             # that country rather than labeling the same URL as multiple countries.
