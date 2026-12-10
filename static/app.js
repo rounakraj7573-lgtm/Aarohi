@@ -82,7 +82,7 @@ async function runWorkspaceCommand(command) {
       const health = await fetch(API_BASE + "/api/health");
       if (health.ok) {
         const healthData = await health.json();
-        cloudEnabled = healthData.workspace_storage === "postgresql_configured" && healthData.turso_connection === "connected" && healthData.workspace_storage === "turso_configured";
+        cloudEnabled = healthData.workspace_storage === "turso_configured" && healthData.turso_connection === "connected";
       }
     } catch {}
   }
@@ -235,7 +235,7 @@ async function loadCloudProfile() {
     const response = await fetch(API_BASE + "/api/profile", { headers: cloudProfileHeaders() });
     if (!response.ok) return;
     const cloud = await response.json();
-    if (cloud.storage !== "postgresql" || !Array.isArray(cloud.sessions)) return;
+    if (!["turso", "postgresql"].includes(cloud.storage) || !Array.isArray(cloud.sessions)) return;
     const merged = new Map();
     [...cloud.sessions, ...sessions].forEach(session => {
       if (!session || typeof session.id !== "string" || !Array.isArray(session.messages)) return;
