@@ -738,7 +738,7 @@ def _resolve_search_redirect_url(raw_url: str):
                             return None
                         current_url = urljoin(current_url, location)
                         continue
-                    final_url = str(response.url)
+                    final_url = str(getattr(response, "url", current_url))
                     final = _validate_public_http_url(final_url)
                     if (final.hostname or "").lower() in _SEARCH_REDIRECT_HOSTS:
                         return None
