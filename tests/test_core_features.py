@@ -455,7 +455,9 @@ def test_health_reports_real_neon_and_turso_connectivity(monkeypatch):
     assert data["neon_connection"] == "connected"
     assert data["turso_cache"] == "configured"
     assert data["turso_connection"] == "connected"
-    assert data["storage_architecture"] == "neon_primary_turso_cache"
+    assert data["storage_architecture"] == "turso_primary_neon_legacy"
+    assert data["workspace_storage"] == "turso_configured"
+    assert data["workspace_connection"] == "connected"
     assert connection.closed is True
 
 
