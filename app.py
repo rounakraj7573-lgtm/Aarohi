@@ -569,11 +569,17 @@ async def health():
     providers = configured_providers()
     database_urls = _workspace_database_urls()
     database_url = database_urls[0] if database_urls else ""
+    turso_primary = turso_cache_configured()
     neon_connection = "not_configured"
     neon_error_type = None
     neon_error_code = None
     neon_error_hint = None
-    if database_urls:
+    if database_urls and turso_primary:
+        # Turso is the canonical store. Do not probe the legacy Neon URL on
+        # every health request; a broken/slow legacy DSN must not delay chat,
+        # workspace commands, or the active storage health check.
+        neon_connection = "skipped_turso_primary"
+    elif database_urls:
         import psycopg
         for candidate_url in _workspace_database_connection_candidates():
             connection = None
@@ -604,7 +610,7 @@ async def health():
                     except Exception:
                         pass
     turso_connection = "not_configured"
-    if turso_cache_configured():
+    if turso_primary:
         try:
             from turso_cache import check_turso_connection
             turso_connection = "connected" if check_turso_connection() else "unavailable"
