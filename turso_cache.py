@@ -46,13 +46,19 @@ def _client():
 
 
 def check_turso_connection() -> bool:
-    """Perform a real authenticated round-trip without exposing credentials."""
+    """Verify authenticated read/write access without retaining probe data."""
     if not turso_cache_configured():
         return False
+    import uuid
     client = None
     try:
         client = _client()
         client.execute("SELECT 1").fetchone()
+        client.execute("CREATE TABLE IF NOT EXISTS aarohi_storage_health_probe (probe_id TEXT PRIMARY KEY, checked_at INTEGER NOT NULL)")
+        probe_id = uuid.uuid4().hex
+        client.execute("INSERT INTO aarohi_storage_health_probe (probe_id, checked_at) VALUES (?, ?)", (probe_id, int(time.time())))
+        client.execute("DELETE FROM aarohi_storage_health_probe WHERE probe_id = ?", (probe_id,))
+        client.commit()
         return True
     except Exception:
         return False
