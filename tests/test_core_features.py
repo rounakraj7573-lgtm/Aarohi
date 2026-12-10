@@ -195,6 +195,87 @@ def test_restricted_python_fallback_rejects_imports(monkeypatch):
     assert "Restricted Python mode" in response.json()["detail"]
 
 
+def test_restricted_python_rejects_resource_exhaustion_inputs():
+    with pytest.raises(ValueError, match="Text result too large"):
+        aarohi.run_safe_python('print("x" * 2001)')
+    with pytest.raises(ValueError, match="Number too large"):
+        aarohi.run_safe_python("print(" + ("9" * 30) + ")")
+    with pytest.raises(ValueError, match="too deeply|too complex"):
+        aarohi.run_safe_python("print(" + "(" * 50 + "1" + ")" * 50 + ")")
+
+
+def test_tensorlake_runner_requires_explicit_zero_cost_confirmation(monkeypatch):
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key")
+    monkeypatch.delenv("TENSORLAKE_ZERO_COST_CONFIRMED", raising=False)
+    assert aarohi._tensorlake_zero_cost_enabled() is False
+    with pytest.raises(RuntimeError, match="zero-cost allowance is verified"):
+        aarohi.run_tensorlake_python("print(1)")
+
+
+def test_tensorlake_runner_uses_bounded_isolated_sandbox(monkeypatch):
+    import sys
+    import types
+
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key")
+    monkeypatch.setenv("TENSORLAKE_ZERO_COST_CONFIRMED", "true")
+    calls = {}
+    class FakeSandbox:
+        def run(self, command, args):
+            calls["run"] = (command, args)
+            return SimpleNamespace(stdout="42\\n", stderr="", exit_code=0)
+        def terminate(self):
+            calls["terminated"] = True
+    class FakeSandboxFactory:
+        @staticmethod
+        def create(**kwargs):
+            calls["create"] = kwargs
+            return FakeSandbox()
+    package = types.ModuleType("tensorlake")
+    package.__path__ = []
+    sandbox_module = types.ModuleType("tensorlake.sandbox")
+    sandbox_module.Sandbox = FakeSandboxFactory
+    monkeypatch.setitem(sys.modules, "tensorlake", package)
+    monkeypatch.setitem(sys.modules, "tensorlake.sandbox", sandbox_module)
+
+    result = aarohi.run_tensorlake_python("print(6 * 7)")
+    assert result["output"] == "42\\n"
+    assert result["exit_code"] == 0
+    assert calls["create"] == {
+        "cpus": 1.0, "memory_mb": 1024, "timeout_secs": 120,
+        "allow_internet_access": False,
+    }
+    assert calls["run"] == ("timeout", ["20s", "python3", "-I", "-c", "print(6 * 7)"])
+    assert calls["terminated"] is True
+
+
+def test_tensorlake_runner_cleans_up_after_execution_failure(monkeypatch):
+    import sys
+    import types
+
+    monkeypatch.setenv("TENSORLAKE_API_KEY", "unit-test-key")
+    monkeypatch.setenv("TENSORLAKE_ZERO_COST_CONFIRMED", "true")
+    calls = {"terminated": False}
+    class FakeSandbox:
+        def run(self, command, args):
+            raise RuntimeError("simulated sandbox failure")
+        def terminate(self):
+            calls["terminated"] = True
+    class FakeSandboxFactory:
+        @staticmethod
+        def create(**kwargs):
+            return FakeSandbox()
+    package = types.ModuleType("tensorlake")
+    package.__path__ = []
+    sandbox_module = types.ModuleType("tensorlake.sandbox")
+    sandbox_module.Sandbox = FakeSandboxFactory
+    monkeypatch.setitem(sys.modules, "tensorlake", package)
+    monkeypatch.setitem(sys.modules, "tensorlake.sandbox", sandbox_module)
+
+    with pytest.raises(RuntimeError, match="simulated sandbox failure"):
+        aarohi.run_tensorlake_python("print(1)")
+    assert calls["terminated"] is True
+
+
 def test_page_parser_removes_navigation_scripts_and_cookie_text():
     parser = aarohi._PageTextParser()
     parser.feed(
