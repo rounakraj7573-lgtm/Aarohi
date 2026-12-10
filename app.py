@@ -790,7 +790,7 @@ def fetch_public_website(raw_url: str):
                         raise ValueError("The webpage is too large to inspect safely.")
                     chunks.append(chunk)
                 encoding = response.encoding or "utf-8"
-                final_url = str(response.url)
+                final_url = str(getattr(response, "url", current_url))
                 # Validate the effective URL too, protecting against unexpected
                 # transport behavior or future client redirect configuration.
                 _validate_public_http_url(final_url)
@@ -1919,7 +1919,10 @@ def run_safe_python(source: str):
                 raise ValueError("Only basic numeric and text operations are supported")
             if isinstance(node.op, ast.Mod) and (type(left) is str or type(right) is str):
                 raise ValueError("Text formatting is not supported")
-            result = binary[type(node.op)](left, right)
+            try:
+                result = binary[type(node.op)](left, right)
+            except TypeError as exc:
+                raise ValueError("Only compatible numeric or text operands are supported") from exc
             if type(result) is int and abs(result) > 10**12:
                 raise ValueError("Result too large")
             if type(result) is float and (not math.isfinite(result) or abs(result) > 10**12):
