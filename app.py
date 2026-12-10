@@ -1995,7 +1995,7 @@ async def run_code(payload: CodeRunRequest, request: Request):
             # operations, and is clearly labeled as restricted execution.
             try:
                 output = await asyncio.to_thread(run_safe_python, payload.code)
-            except (SyntaxError, ValueError, ZeroDivisionError, OverflowError) as exc:
+            except (SyntaxError, ValueError, ZeroDivisionError, OverflowError, TypeError, MemoryError, RecursionError) as exc:
                 raise HTTPException(status_code=400, detail="Restricted Python mode: " + str(exc)[:220])
             return {
                 "output": output,
