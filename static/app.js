@@ -82,7 +82,7 @@ async function runWorkspaceCommand(command) {
       const health = await fetch(API_BASE + "/api/health");
       if (health.ok) {
         const healthData = await health.json();
-        cloudEnabled = healthData.workspace_storage === "postgresql_configured";
+        cloudEnabled = healthData.workspace_storage === "postgresql_configured" && healthData.neon_connection === "connected";
       }
     } catch {}
   }
