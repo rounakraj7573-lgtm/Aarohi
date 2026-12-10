@@ -1020,3 +1020,85 @@ def test_health_exposes_only_database_url_source_and_query_key_names(monkeypatch
     assert "private-password" not in response.text
     assert "private-value" not in response.text
     assert "db.example" not in response.text
+
+
+def test_turso_sql_adapter_translates_postgres_storage_queries():
+    from turso_cache import TursoPrimaryConnection
+
+    sql = """CREATE TABLE IF NOT EXISTS aarohi_user_profiles (
+        workspace_id TEXT PRIMARY KEY,
+        memory TEXT NOT NULL DEFAULT '',
+        sessions JSONB NOT NULL DEFAULT '[]'::jsonb,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )"""
+    translated = TursoPrimaryConnection._sqlite_sql(sql)
+
+    assert "sessions TEXT NOT NULL DEFAULT '[]'" in translated
+    assert "CURRENT_TIMESTAMP" in translated
+    assert "::jsonb" not in translated
+    assert TursoPrimaryConnection._sqlite_sql(
+        "SELECT name, octet_length(content) FROM files WHERE workspace_id = %s"
+    ) == "SELECT name, length(CAST(content AS BLOB)) FROM files WHERE workspace_id = ?"
+
+
+def test_turso_is_primary_for_persistent_memory_and_workspace(monkeypatch):
+    import sqlite3
+    import sys
+
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+    monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://aarohi-test.turso.io")
+    monkeypatch.setenv("TURSO_AUTH_TOKEN", "unit-test-token-not-a-real-secret")
+    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("DATABASE_URL_POOLED", raising=False)
+
+    database_uri = "file:aarohi-turso-test?mode=memory&cache=shared"
+    anchor = sqlite3.connect(database_uri, uri=True, check_same_thread=False)
+
+    def fake_connect(database, auth_token):
+        assert database == "libsql://aarohi-test.turso.io"
+        assert auth_token == "unit-test-token-not-a-real-secret"
+        return sqlite3.connect(database_uri, uri=True, check_same_thread=False)
+
+    monkeypatch.setitem(sys.modules, "libsql", SimpleNamespace(connect=fake_connect))
+
+    headers = access_headers("turso_workspace_000001")
+    saved_file = client.put(
+        "/api/workspace/files",
+        headers=headers,
+        json={"name": "persistent.txt", "content": "Saved in Turso"},
+    )
+    read_file = client.get("/api/workspace/files/persistent.txt", headers=headers)
+    list_files = client.get("/api/workspace/files", headers=headers)
+
+    saved_profile = client.put(
+        "/api/profile",
+        headers=headers,
+        json={
+            "memory": "Remember the Turso test",
+            "sessions": [{
+                "id": "session-1",
+                "title": "Persistent chat",
+                "updatedAt": 123,
+                "messages": [{"role": "user", "content": "Hello from another request"}],
+                "apiHistory": [],
+            }],
+        },
+    )
+    read_profile = client.get("/api/profile", headers=headers)
+    deleted_file = client.delete("/api/workspace/files/persistent.txt", headers=headers)
+    missing_file = client.get("/api/workspace/files/persistent.txt", headers=headers)
+
+    assert aarohi._workspace_storage_kind() == "turso"
+    assert saved_file.status_code == 200 and saved_file.json()["storage"] == "turso"
+    assert read_file.status_code == 200 and read_file.json()["content"] == "Saved in Turso"
+    assert list_files.status_code == 200 and list_files.json()["storage"] == "turso"
+    assert saved_profile.status_code == 200 and saved_profile.json()["storage"] == "turso"
+    assert read_profile.status_code == 200
+    assert read_profile.json()["memory"] == "Remember the Turso test"
+    assert read_profile.json()["sessions"][0]["messages"][0]["content"] == "Hello from another request"
+    assert deleted_file.status_code == 200 and deleted_file.json()["storage"] == "turso"
+    assert missing_file.status_code == 404
+    anchor.close()
