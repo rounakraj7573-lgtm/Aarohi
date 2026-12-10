@@ -24,7 +24,7 @@ def test_world_news_search_targets_countries_across_continents(monkeypatch):
 
     results = aarohi.run_web_search(WORLD_NEWS_QUERY)
 
-    assert len(observed) == len(aarohi._WORLD_NEWS_TARGETS)
+    assert len(observed) == 12
     assert len(results) == 10
     assert len({item["country_query"] for item in results}) == 10
     assert len({item["continent_query"] for item in results}) >= 5
@@ -92,7 +92,7 @@ def test_world_news_search_preserves_user_subject_in_each_country_query(monkeypa
     )
 
     assert results == []
-    assert len(observed) == len(aarohi._WORLD_NEWS_TARGETS)
+    assert len(observed) == 12
     assert all(" ai " in f" {query.lower()} " for query in observed)
 
 
