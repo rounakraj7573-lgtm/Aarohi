@@ -749,16 +749,20 @@ def _resolve_search_redirect_url(raw_url: str):
 
 
 def fetch_public_website(raw_url: str):
-    current_url = raw_url if "://" in raw_url else "https://" + raw_url
+    current_url = raw_url.strip() if "://" in raw_url else "https://" + raw_url.strip()
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.9",
+        "User-Agent": "AarohiAI/1.0 (+public webpage reader; contact: support@example.invalid)",
+        "Accept": "text/html,application/xhtml+xml;q=0.9",
+        "Accept-Language": "en-US,en;q=0.8",
     }
     chunks, encoding, final_url = [], "utf-8", current_url
-    last_status = None
-    with httpx.Client(timeout=httpx.Timeout(8.0), follow_redirects=False, headers=headers) as client:
+    with httpx.Client(
+        timeout=httpx.Timeout(10.0, connect=5.0),
+        follow_redirects=False,
+        headers=headers,
+    ) as client:
         for hop in range(6):
+            # Resolve and validate every destination, not just the first URL.
             _validate_public_http_url(current_url)
             with client.stream("GET", current_url) as response:
                 if response.status_code in (301, 302, 303, 307, 308):
@@ -767,39 +771,55 @@ def fetch_public_website(raw_url: str):
                         raise ValueError("The website redirected too many times.")
                     current_url = urljoin(current_url, location)
                     continue
-                last_status = response.status_code
                 response.raise_for_status()
                 content_type = response.headers.get("content-type", "").lower()
-                if not any(
-                    mime in content_type
-                    for mime in ("text/html", "application/xhtml+xml")
-                ):
+                if not any(mime in content_type for mime in ("text/html", "application/xhtml+xml")):
                     raise ValueError("This URL does not return an HTML or XHTML webpage.")
+                declared_length = response.headers.get("content-length")
+                if declared_length:
+                    try:
+                        if int(declared_length) > 1_000_000:
+                            raise ValueError("The webpage is too large to inspect safely.")
+                    except ValueError as exc:
+                        if "too large" in str(exc):
+                            raise
                 total = 0
                 for chunk in response.iter_bytes():
                     total += len(chunk)
-                    if total > 1000000:
+                    if total > 1_000_000:
                         raise ValueError("The webpage is too large to inspect safely.")
                     chunks.append(chunk)
                 encoding = response.encoding or "utf-8"
-                final_url = current_url
+                final_url = str(response.url)
+                # Validate the effective URL too, protecting against unexpected
+                # transport behavior or future client redirect configuration.
+                _validate_public_http_url(final_url)
                 break
         else:
             raise ValueError("The website could not be opened after redirects.")
+
     parser = _PageTextParser()
-    parser.feed(b"".join(chunks).decode(encoding, errors="replace"))
-    # Prefer semantic article/main content when present; retain the full
-    # visible-text fallback for older pages that do not use semantic landmarks.
+    try:
+        parser.feed(b"".join(chunks).decode(encoding, errors="replace"))
+        parser.close()
+    except Exception as exc:
+        raise ValueError("The webpage HTML could not be parsed.") from exc
     semantic_content = " ".join(parser.semantic_parts)
     content = (semantic_content if len(semantic_content) >= 80 else " ".join(parser.parts))[:10000]
     if len(content) < 80:
         raise ValueError("The webpage did not provide enough readable text.")
-    return {"url": final_url, "title": " ".join(parser.title)[:240], "content": content, "characters_read": len(content)}
+    return {
+        "url": final_url,
+        "title": " ".join(parser.title)[:240],
+        "content": content,
+        "characters_read": len(content),
+        "reader": "HTML",
+    }
 
 def fetch_wikipedia_article(raw_url: str):
-    parsed = urlparse(raw_url)
-    if parsed.hostname not in ("en.wikipedia.org", "www.wikipedia.org", "m.wikipedia.org"):
-        raise ValueError("This is not a supported Wikipedia URL.")
+    parsed = urlparse(raw_url if "://" in raw_url else "https://" + raw_url)
+    if parsed.scheme not in ("http", "https") or (parsed.hostname or "").lower() not in ("en.wikipedia.org", "www.wikipedia.org", "m.wikipedia.org") or parsed.username or parsed.password:
+        raise ValueError("This is not a supported public Wikipedia URL.")
     # Allow the Wikipedia homepage URL by resolving it to the encyclopaedia's
     # own article summary, instead of rejecting URLs without /wiki/ paths.
     is_homepage = parsed.path in ("", "/")
