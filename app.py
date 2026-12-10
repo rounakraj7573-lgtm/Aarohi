@@ -138,19 +138,34 @@ def _workspace_database_url_diagnostics() -> dict:
     return {"source": None, "query_keys": []}
 
 
+def _workspace_storage_configured() -> bool:
+    # Turso is canonical when configured; Neon remains a legacy fallback.
+    return turso_cache_configured() or bool(_workspace_database_urls())
+
+
+def _workspace_storage_kind() -> str:
+    return "turso" if turso_cache_configured() else ("postgresql" if _workspace_database_urls() else "memory")
+
+
 def _workspace_db_connect():
+    # Never split user data across Turso and Neon: configured Turso is primary.
+    if turso_cache_configured():
+        from turso_cache import connect_turso_primary
+        try:
+            return connect_turso_primary()
+        except Exception as exc:
+            print("Aarohi Turso primary database connection failed: " + type(exc).__name__)
+            raise HTTPException(status_code=503, detail="Turso cloud storage is configured but unavailable. Existing cloud data was not changed.")
     urls = _workspace_database_connection_candidates()
     if not urls:
         return None
     import psycopg
-    last_error = None
     for url in urls:
         try:
             return psycopg.connect(url, connect_timeout=5)
         except Exception as exc:
-            last_error = exc
-            print("Aarohi workspace database candidate failed: " + type(exc).__name__)
-    raise HTTPException(status_code=503, detail="Cloud workspace storage is configured but the database is unavailable. No local fallback was used, to avoid split or lost files.")
+            print("Aarohi PostgreSQL fallback candidate failed: " + type(exc).__name__)
+    raise HTTPException(status_code=503, detail="Cloud workspace storage is configured but the database is unavailable. Existing cloud data was not changed.")
 
 
 def _workspace_db_prepare(connection) -> None:
@@ -285,7 +300,7 @@ def workspace_key(request: Request) -> str:
     workspace_id = request.headers.get("X-Aarohi-Workspace-ID", "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{16,80}", workspace_id):
         raise HTTPException(status_code=400, detail="A valid browser workspace ID is required.")
-    if _workspace_database_url():
+    if _workspace_storage_configured():
         # The unguessable browser workspace ID is the stable cloud namespace,
         # so the same backup-restored ID can access files from another device.
         return workspace_id
@@ -321,13 +336,13 @@ class CloudProfileInput(BaseModel):
 async def get_cloud_profile(request: Request):
     require_access(request)
     check_rate_limit(request.client.host if request.client else "unknown")
-    if not _workspace_database_url():
+    if not _workspace_storage_configured():
         raise HTTPException(status_code=503, detail="Cloud memory is not configured. Local memory and backups remain available.")
     profile = _profile_db_load(workspace_key(request))
     return {
         **profile,
         "profile_exists": bool(profile.get("profile_exists", True)),
-        "storage": "postgresql",
+        "storage": _workspace_storage_kind(),
         "temporary": False,
     }
 
@@ -364,7 +379,7 @@ async def save_cloud_profile(payload: CloudProfileInput, request: Request):
     if total_bytes > 256_000:
         raise HTTPException(status_code=413, detail="Cloud profile limit reached (256 KB). Export a backup and shorten old chats.")
     _profile_db_save(workspace_key(request), payload.memory, safe_sessions)
-    return {"saved": True, "storage": "postgresql", "temporary": False, "sessions": len(safe_sessions)}
+    return {"saved": True, "storage": _workspace_storage_kind(), "temporary": False, "sessions": len(safe_sessions)}
 
 
 @app.get("/api/workspace/files")
@@ -372,7 +387,7 @@ async def list_workspace_files(request: Request):
     require_access(request)
     check_rate_limit(request.client.host if request.client else "unknown")
     key = workspace_key(request)
-    if _workspace_database_url():
+    if _workspace_storage_configured():
         files = _workspace_db_load(key)
         return {"files": [{"name": name, "size": len(content.encode("utf-8"))} for name, content in sorted(files.items())],
                 "temporary": False, "storage": "postgresql"}
@@ -386,13 +401,13 @@ async def read_workspace_file(name: str, request: Request):
     check_rate_limit(request.client.host if request.client else "unknown")
     name = validate_workspace_filename(name)
     key = workspace_key(request)
-    if _workspace_database_url():
+    if _workspace_storage_configured():
         content = _workspace_db_load(key).get(name)
     else:
         content = _workspace_files[key].get(name)
     if content is None:
         raise HTTPException(status_code=404, detail="File not found.")
-    return {"name": name, "content": content, "storage": "postgresql" if _workspace_database_url() else "memory"}
+    return {"name": name, "content": content, "storage": _workspace_storage_kind()}
 
 @app.put("/api/workspace/files")
 async def write_workspace_file(payload: WorkspaceFileInput, request: Request):
@@ -400,7 +415,7 @@ async def write_workspace_file(payload: WorkspaceFileInput, request: Request):
     check_rate_limit(request.client.host if request.client else "unknown")
     name = validate_workspace_filename(payload.name)
     key = workspace_key(request)
-    if _workspace_database_url():
+    if _workspace_storage_configured():
         size = _workspace_db_save(key, name, payload.content)
         return {"saved": True, "name": name, "size": size, "temporary": False, "storage": "postgresql"}
     files = _workspace_files[key]
@@ -422,10 +437,10 @@ async def delete_workspace_file(name: str, request: Request):
     check_rate_limit(request.client.host if request.client else "unknown")
     name = validate_workspace_filename(name)
     key = workspace_key(request)
-    if _workspace_database_url():
+    if _workspace_storage_configured():
         if not _workspace_db_delete(key, name):
             raise HTTPException(status_code=404, detail="File not found.")
-        return {"deleted": True, "name": name, "storage": "postgresql"}
+        return {"deleted": True, "name": name, "storage": _workspace_storage_kind()}
     files = _workspace_files[key]
     if name not in files:
         raise HTTPException(status_code=404, detail="File not found.")
@@ -601,9 +616,9 @@ async def health():
         "model_configured": bool(providers), "configured_provider_count": len(providers),
         "python_runner_configured": _tensorlake_zero_cost_enabled(),
         "python_mode": "isolated_cloud" if _tensorlake_zero_cost_enabled() else "restricted_zero_cost",
-        # Keep configured distinct from reachable: the frontend must not silently
-        # fall back to device-local storage when a configured Neon database is down.
-        "workspace_storage": "postgresql_configured" if database_url else "temporary_memory",
+        # Turso is canonical when configured; PostgreSQL is legacy fallback only.
+        "workspace_storage": ("turso_configured" if turso_cache_configured() else ("postgresql_configured" if database_url else "temporary_memory")),
+        "workspace_connection": (turso_connection if turso_cache_configured() else neon_connection),
         "neon_storage": "configured" if database_url else "not_configured",
         # These names help diagnose DSN configuration without disclosing credentials or values.
         "neon_url_source": _workspace_database_url_diagnostics()["source"],
@@ -614,7 +629,7 @@ async def health():
         "neon_error_hint": neon_error_hint,
         "turso_cache": "configured" if turso_cache_configured() else "not_configured",
         "turso_connection": turso_connection,
-        "storage_architecture": "neon_primary_turso_cache",
+        "storage_architecture": ("turso_primary_neon_legacy" if turso_cache_configured() else ("neon_primary" if database_url else "temporary_memory")),
     }
 
 
