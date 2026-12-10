@@ -74,9 +74,9 @@ class TursoPrimaryConnection:
     def _sqlite_sql(sql: str) -> str:
         import re
         sql = sql.replace("JSONB", "TEXT").replace("TIMESTAMPTZ", "TEXT")
-        sql = re.sub(r"::jsonb\\b", "", sql, flags=re.IGNORECASE)
-        sql = re.sub(r"NOW\\(\\)", "CURRENT_TIMESTAMP", sql, flags=re.IGNORECASE)
-        sql = re.sub(r"octet_length\\(content\\)", "length(CAST(content AS BLOB))", sql, flags=re.IGNORECASE)
+        sql = re.sub(r"::jsonb\b", "", sql, flags=re.IGNORECASE)
+        sql = re.sub(r"NOW\(\)", "CURRENT_TIMESTAMP", sql, flags=re.IGNORECASE)
+        sql = re.sub(r"octet_length\(content\)", "length(CAST(content AS BLOB))", sql, flags=re.IGNORECASE)
         return sql.replace("%s", "?")
 
     def execute(self, sql: str, params=()):
