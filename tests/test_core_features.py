@@ -1064,6 +1064,10 @@ def test_turso_is_primary_for_persistent_memory_and_workspace(monkeypatch):
 
     monkeypatch.setitem(sys.modules, "libsql", SimpleNamespace(connect=fake_connect))
 
+    from turso_cache import check_turso_connection
+    assert check_turso_connection() is True
+    assert anchor.execute("SELECT COUNT(*) FROM aarohi_storage_health_probe").fetchone()[0] == 0
+
     headers = access_headers("turso_workspace_000001")
     saved_file = client.put(
         "/api/workspace/files",
