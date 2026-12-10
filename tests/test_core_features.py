@@ -946,6 +946,20 @@ def test_database_url_normalizes_dotenv_quotes_and_supports_pooled_fallback(monk
     }
 
 
+def test_database_connection_candidates_retry_without_channel_binding(monkeypatch):
+    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        '"postgresql://user:password@db.example/app?sslmode=require&channel_binding=require"',
+    )
+    monkeypatch.delenv("DATABASE_URL_POOLED", raising=False)
+
+    assert aarohi._workspace_database_connection_candidates() == [
+        "postgresql://user:password@db.example/app?sslmode=require&channel_binding=require",
+        "postgresql://user:password@db.example/app?sslmode=require",
+    ]
+
+
 def test_database_url_pooled_is_used_when_primary_url_is_missing(monkeypatch):
     monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
