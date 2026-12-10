@@ -56,7 +56,7 @@ def test_frontend_assets_and_mobile_menu_are_served():
     assert "Cloud AI · local files" in page.text
     assert "exportAarohiBackup" in script.text
     assert "importAarohiBackup" in script.text
-    assert 'healthData.turso_connection === "connected" && healthData.workspace_storage === "turso_configured"' in script.text
+    assert 'healthData.workspace_storage === "turso_configured" && healthData.turso_connection === "connected"' in script.text
     assert "@media(max-width:760px)" in styles.text
 
 
