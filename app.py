@@ -1922,7 +1922,7 @@ def run_safe_python(source: str):
             try:
                 result = binary[type(node.op)](left, right)
             except TypeError as exc:
-                raise ValueError("Only compatible numeric or text operands are supported") from exc
+                raise ValueError("Only basic numeric and text operations are supported") from exc
             if type(result) is int and abs(result) > 10**12:
                 raise ValueError("Result too large")
             if type(result) is float and (not math.isfinite(result) or abs(result) > 10**12):
