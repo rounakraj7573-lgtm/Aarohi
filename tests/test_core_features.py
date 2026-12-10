@@ -846,6 +846,93 @@ def test_cloud_profile_requires_access_and_database(monkeypatch):
     assert unavailable.status_code == 503
 
 
+def test_website_reader_revalidates_redirect_targets(monkeypatch):
+    requested = []
+
+    class FakeResponse:
+        status_code = 302
+        headers = {"location": "http://127.0.0.1/private"}
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def stream(self, method, url):
+            requested.append(url)
+            return FakeResponse()
+
+    def validate(url):
+        if "127.0.0.1" in url:
+            raise ValueError("Only publicly reachable websites are allowed.")
+        return aarohi.urlparse(url)
+
+    monkeypatch.setattr(aarohi.httpx, "Client", FakeClient)
+    monkeypatch.setattr(aarohi, "_validate_public_http_url", validate)
+
+    with pytest.raises(ValueError, match="publicly reachable"):
+        aarohi.fetch_public_website("https://example.com/article")
+    assert requested == ["https://example.com/article"]
+
+
+def test_website_reader_rejects_non_html_and_oversized_content(monkeypatch):
+    class FakeResponse:
+        status_code = 200
+        headers = {"content-type": "application/pdf"}
+        url = "https://example.com/document.pdf"
+        encoding = "utf-8"
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def raise_for_status(self): return None
+
+    class FakeClient:
+        def __init__(self, **kwargs): pass
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def stream(self, method, url): return FakeResponse()
+
+    monkeypatch.setattr(aarohi.httpx, "Client", FakeClient)
+    monkeypatch.setattr(aarohi, "_validate_public_http_url", lambda value: aarohi.urlparse(value))
+    with pytest.raises(ValueError, match="HTML or XHTML"):
+        aarohi.fetch_public_website("https://example.com/document.pdf")
+
+
+def test_wikipedia_reader_rejects_lookalike_and_credential_urls():
+    with pytest.raises(ValueError, match="Wikipedia"):
+        aarohi.fetch_wikipedia_article("https://en.wikipedia.org.evil.example/wiki/Test")
+    with pytest.raises(ValueError, match="Wikipedia"):
+        aarohi.fetch_wikipedia_article("https://user:pass@en.wikipedia.org/wiki/Test")
+
+
+def test_wikipedia_reader_uses_public_text_api_after_html_block(monkeypatch):
+    calls = []
+
+    class FakeResponse:
+        def __init__(self, payload, status=200):
+            self.payload = payload
+            self.status_code = status
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                raise RuntimeError("blocked")
+        def json(self):
+            return self.payload
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        return FakeResponse({
+            "title": "Test Article",
+            "extract": "This is a sufficiently long article extract from the Wikimedia public text API. " * 3,
+        })
+
+    monkeypatch.setattr(aarohi.httpx, "get", fake_get)
+    result = aarohi.fetch_wikipedia_article("https://en.wikipedia.org/wiki/Test_Article")
+    assert result["reader"] == "Wikipedia REST API"
+    assert result["title"] == "Test Article"
+    assert "public text API" in result["content"]
+    assert calls and "api/rest_v1/page/summary/" in calls[0]
+
+
 def test_website_reader_accepts_xhtml_content_type(monkeypatch):
     class FakeResponse:
         status_code = 200
