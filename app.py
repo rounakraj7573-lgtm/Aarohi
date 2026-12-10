@@ -1826,43 +1826,108 @@ class CodeRunRequest(BaseModel):
 
 
 def run_safe_python(source: str):
+    """Evaluate a deliberately small Python subset without executing arbitrary code."""
     import ast
+    import math
     import operator
-    tree = ast.parse(source, mode="exec")
+
+    try:
+        tree = ast.parse(source, mode="exec")
+    except (SyntaxError, RecursionError) as exc:
+        raise ValueError("Invalid or excessively nested Python syntax") from exc
     if len(tree.body) > 50:
         raise ValueError("Maximum 50 statements allowed")
+
+    # Bound syntax-tree size and nesting before recursive expression evaluation.
+    pending = [(tree, 0)]
+    node_count = 0
+    while pending:
+        node, depth = pending.pop()
+        node_count += 1
+        if node_count > 500:
+            raise ValueError("Code is too complex (maximum 500 syntax nodes)")
+        if depth > 40:
+            raise ValueError("Code is nested too deeply")
+        pending.extend((child, depth + 1) for child in ast.iter_child_nodes(node))
+
     values = {}
     output = []
-    binary = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
+    binary = {
+        ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+        ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv,
+        ast.Mod: operator.mod, ast.Pow: operator.pow,
+    }
     unary = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+
     def expr(node):
-        if isinstance(node, ast.Constant) and type(node.value) in (int, float, str, bool): return node.value
-        if isinstance(node, ast.Name) and node.id in values: return values[node.id]
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float, str, bool):
+            value = node.value
+            if type(value) is int and abs(value) > 10**12:
+                raise ValueError("Number too large")
+            if type(value) is float and (not math.isfinite(value) or abs(value) > 10**12):
+                raise ValueError("Number too large")
+            if type(value) is str and len(value) > 2000:
+                raise ValueError("Text result too large")
+            return value
+        if isinstance(node, ast.Name) and node.id in values:
+            return values[node.id]
         if isinstance(node, ast.BinOp) and type(node.op) in binary:
             left, right = expr(node.left), expr(node.right)
-            if isinstance(node.op, ast.Pow) and (not isinstance(right, (int, float)) or abs(right) > 8): raise ValueError("Exponent too large")
+            if isinstance(node.op, ast.Add) and type(left) is str and type(right) is str and len(left) + len(right) > 2000:
+                raise ValueError("Text result too large")
+            if isinstance(node.op, ast.Mult):
+                if type(left) is str and type(right) is int and len(left) * max(0, right) > 2000:
+                    raise ValueError("Text result too large")
+                if type(right) is str and type(left) is int and len(right) * max(0, left) > 2000:
+                    raise ValueError("Text result too large")
+            if isinstance(node.op, ast.Pow) and (
+                type(left) not in (int, float) or type(right) not in (int, float) or abs(right) > 8
+            ):
+                raise ValueError("Exponent too large or invalid")
+            if type(left) not in (int, float, str) or type(right) not in (int, float, str):
+                raise ValueError("Only basic numeric and text operations are supported")
+            if isinstance(node.op, ast.Mod) and (type(left) is str or type(right) is str):
+                raise ValueError("Text formatting is not supported")
             result = binary[type(node.op)](left, right)
-            if isinstance(result, (int, float)) and abs(result) > 10**12: raise ValueError("Result too large")
-            if isinstance(result, str) and len(result) > 2000: raise ValueError("Text result too large")
+            if type(result) is int and abs(result) > 10**12:
+                raise ValueError("Result too large")
+            if type(result) is float and (not math.isfinite(result) or abs(result) > 10**12):
+                raise ValueError("Result too large")
+            if type(result) is str and len(result) > 2000:
+                raise ValueError("Text result too large")
             return result
-        if isinstance(node, ast.UnaryOp) and type(node.op) in unary: return unary[type(node.op)](expr(node.operand))
+        if isinstance(node, ast.UnaryOp) and type(node.op) in unary:
+            value = expr(node.operand)
+            if type(value) not in (int, float):
+                raise ValueError("Unary operators require a number")
+            result = unary[type(node.op)](value)
+            if type(result) is int and abs(result) > 10**12:
+                raise ValueError("Result too large")
+            if type(result) is float and (not math.isfinite(result) or abs(result) > 10**12):
+                raise ValueError("Result too large")
+            return result
         if isinstance(node, (ast.List, ast.Tuple)):
-            items = [expr(x) for x in node.elts]
-            if len(items) > 100: raise ValueError("List too large")
-            return items
+            if len(node.elts) > 100:
+                raise ValueError("List too large")
+            return [expr(item) for item in node.elts]
         raise ValueError("Only numbers, text, lists, variables and basic arithmetic are supported")
+
     for statement in tree.body:
         if isinstance(statement, ast.Assign) and len(statement.targets) == 1 and isinstance(statement.targets[0], ast.Name):
             name = statement.targets[0].id
-            if not name.isidentifier() or name.startswith("_"): raise ValueError("Invalid variable name")
+            if not name.isidentifier() or name.startswith("_"):
+                raise ValueError("Invalid variable name")
             values[name] = expr(statement.value)
         elif isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Call) and isinstance(statement.value.func, ast.Name) and statement.value.func.id == "print" and not statement.value.keywords:
+            if len(statement.value.args) > 20:
+                raise ValueError("Too many print arguments")
             output.append(" ".join(str(expr(arg)) for arg in statement.value.args))
         elif isinstance(statement, ast.Expr):
             output.append(str(expr(statement.value)))
         else:
             raise ValueError("Allowed statements: variable assignment and print(expression)")
-        if sum(len(x) for x in output) > 4000: raise ValueError("Output limit exceeded")
+        if sum(len(item) for item in output) > 4000:
+            raise ValueError("Output limit exceeded")
     return "\n".join(output) if output else "Code ran successfully (no output)."
 
 
