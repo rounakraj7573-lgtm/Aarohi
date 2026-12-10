@@ -56,6 +56,7 @@ def test_frontend_assets_and_mobile_menu_are_served():
     assert "Cloud AI · local files" in page.text
     assert "exportAarohiBackup" in script.text
     assert "importAarohiBackup" in script.text
+    assert 'healthData.neon_connection === "connected"' in script.text
     assert "@media(max-width:760px)" in styles.text
 
 
