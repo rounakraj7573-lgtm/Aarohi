@@ -553,7 +553,7 @@ def test_health_accepts_explicit_neon_database_url(monkeypatch):
     assert response.json()["neon_connection"] == "connected"
 
 
-def test_health_reports_real_neon_and_turso_connectivity(monkeypatch):
+def test_health_skips_legacy_neon_probe_when_turso_is_primary(monkeypatch):
     import sys
     import turso_cache
 
@@ -561,18 +561,10 @@ def test_health_reports_real_neon_and_turso_connectivity(monkeypatch):
     monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://unit-test.turso.io")
     monkeypatch.setenv("TURSO_AUTH_TOKEN", "unit-test-token")
 
-    class FakeConnection:
-        def __init__(self):
-            self.closed = False
+    def unexpected_neon_connect(*args, **kwargs):
+        raise AssertionError("Legacy Neon must not be probed while Turso is primary.")
 
-        def execute(self, sql):
-            assert sql == "SELECT 1"
-
-        def close(self):
-            self.closed = True
-
-    connection = FakeConnection()
-    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=lambda *a, **k: connection))
+    monkeypatch.setitem(sys.modules, "psycopg", SimpleNamespace(connect=unexpected_neon_connect))
     monkeypatch.setattr(aarohi, "turso_cache_configured", lambda: True)
     monkeypatch.setattr(turso_cache, "check_turso_connection", lambda: True)
 
@@ -581,13 +573,13 @@ def test_health_reports_real_neon_and_turso_connectivity(monkeypatch):
 
     assert response.status_code == 200
     assert data["neon_storage"] == "configured"
-    assert data["neon_connection"] == "connected"
+    assert data["neon_connection"] == "skipped_turso_primary"
+    assert data["neon_error_type"] is None
     assert data["turso_cache"] == "configured"
     assert data["turso_connection"] == "connected"
     assert data["storage_architecture"] == "turso_primary_neon_legacy"
     assert data["workspace_storage"] == "turso_configured"
     assert data["workspace_connection"] == "connected"
-    assert connection.closed is True
 
 
 def test_health_redacts_neon_connection_error_hint(monkeypatch):
