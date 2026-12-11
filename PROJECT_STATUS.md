@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-12-09  
-Code revision under audit: e065c55e1fe594d455230d61b32a00fc6f58739a (PostgreSQL URL normalization and pooled fallback; CI and both Render deployments verified)
+Last audited: 2026-12-11  
+Code revision under audit: 1f4eabba3b9e8989c4f04e7b2b1c96a7380acc11 (cloud-sync UI wording correction plus executable regression test; CI and new Render deployments pending at audit time)
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -10,20 +10,22 @@ Status meanings:
 
 | Area | Status | Evidence and remaining work |
 |---|---|---|
-| Backend deployment | VERIFIED | Render deployment `dep-dcbsrr49dcis73eojql0` for application commit `e065c55` reached `live` on 2026-12-08; service remains on the Free plan. A fresh runtime HTTP probe was unavailable in this audit. |
-| Frontend deployment | VERIFIED | Static-site deployment `dep-dcbsrr2skpls73ft7vi0` for commit `e065c55` reached `live` on 2026-12-08; service publishes `static`. Real browser and Android interaction testing remains outstanding. |
-| Backend health | PARTIAL | CI includes the health route tests; Render service configuration still has an empty `healthCheckPath` despite `render.yaml` specifying `/api/health`. Direct public fetch of `/api/health` and frontend root failed in this audit runtime. No fresh runtime/request log records were returned for the inspected Dec 2–9 window; do not infer endpoint success from deployment status. |
-| Frontend/mobile UI | PARTIAL | JavaScript syntax, mobile viewport/safe-area/reduced-motion source checks, and 4 executable frontend routing behavior tests pass. No real Android/browser interaction session or accessibility audit yet. |
-| AI providers | PARTIAL | Provider allowlist/configuration checks and mocked provider chat tests pass. Live provider responses, current free quotas, and provider-specific failure/retry behavior are not verified. No paid calls were made. |
-| Chat | PARTIAL | Chat route and Aarohi identity behavior have mocked tests. A live model conversation has not been verified in this audit. |
-| Web research and recent news | PARTIAL | Broad world-news mode queries 12 named countries across six continent buckets using local Google News editions plus Bing RSS/DDGS, carries the user's explicit subject into each country query, and requires topic matches when a topic is supplied. A new regression investigation found that the detailed test prompt extracted the common conjunction `or` as its only topic, causing every regional query to require an unrelated `or` match. Added `or` to generic prompt terms and two regression tests: detailed formatting instructions add no subject, while an explicit AI subject is preserved. Targeted Python assertions pass. Live deployed article dates, publisher URLs, and 8-country coverage remain unverified. |
-| Website reader | PARTIAL | Direct HTML extraction and a separate search-snippet fallback are implemented; fallback output explicitly says it is snippets, not fetched page content. No new deployed live-page read was performed. |
-| Cloud Python sandbox | NOT TESTED | Tensorlake integration exists, but no actual safe deployed execution or verified zero-cost allowance has been established. Do not enable paid usage. |
-| Workspace files/downloads | PARTIAL | Node behavior tests execute browser-local save/list/read/delete and file-size validation; browser storage remains device-local. Backend workspace files are temporary in-memory storage. Real Android/browser download flow remains unverified. |
-| Chat export/import | PARTIAL | Five Node behavior tests cover HTML export/import round-trip, legacy backup workspace preservation, invalid-data rejection, storage-failure rollback, and workspace CRUD. Actual Android/browser file-picker and download interaction remains unverified. |
-| Access, CORS, rate limits, SSRF and security | PARTIAL | Access-code enforcement, CORS preflight, rate limits, filename validation, public-URL checks and redirect-hop validation have automated coverage. This is not a security certification; DNS rebinding and broader abuse cases still need review. |
-| Performance and error handling | PARTIAL | Timeouts, bounded concurrency, rate limits and error responses have source/tests. Recent-news requests skip GDELT because its seen timestamp is not a verified publisher date. Render static-site build logs also show root-level backend dependencies (including LiteLLM and Tensorlake) being installed even though the frontend service has an empty build command and publishes `static`; this appears to be avoidable build work, but no Render service-setting change was made. No load test, latency benchmark, or Android performance measurement yet. |
-| Continuous integration | VERIFIED | Latest GitHub Actions push run [#46923836734](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/46923836734) passed on `9e556e1`: backend compile, frontend JavaScript syntax check, **13 Node behavior tests**, and **81 pytest tests** all succeeded. |
+| Backend deployment | VERIFIED | Render deploy `dep-dcd5gdq4pd0s73f1vt70` for application revision `7fb91f5` reached live on 2026-12-10; backend remains on the Free plan. Newer UI-only revision `1f4eabba` was queued after the 2026-12-11 commits and was not yet live at audit time. |
+| Frontend deployment | VERIFIED | Static-site deploy `dep-dcd5gdubg5pc73bpj90g` for revision `7fb91f5` reached live on 2026-12-10. Newer UI-only revision `1f4eabba` was queued and not yet live at audit time. Real Android/browser interaction remains outstanding. |
+| Backend health | PARTIAL | Render service settings still show an empty `healthCheckPath`, while repository `render.yaml` specifies `/api/health`. Backend logs for the 2026-12-10 live deployment show startup complete and Render root HEAD/GET requests returned 200. Direct external requests to `/api/health` and frontend root failed DNS resolution from this audit runtime; no live health JSON is claimed. |
+| Cloud storage architecture | PARTIAL | Current code makes Turso primary when both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are configured; PostgreSQL is legacy fallback only when Turso is absent. Turso adapter and cache have mocked tests. No fresh live `turso_connection` health result or deployed profile/workspace read-after-write/cross-device test was available on 2026-12-11. Do not infer persistence from environment-variable names alone. |
+| Frontend/mobile UI | PARTIAL | JavaScript syntax and existing routing/backup behavior tests pass on the last verified application revision. On 2026-12-11 corrected stale sidebar copy to say chats/memory sync to cloud only when connected, and added a Node regression test. The new test has not yet been confirmed by CI. No real Android/browser accessibility or interaction session. |
+| AI providers | PARTIAL | Provider allowlist/configuration and mocked chat tests exist. No live provider response or provider-specific quota/retry verification; no free quota is assumed and no paid call was made. |
+| Chat | PARTIAL | Chat route and identity behavior have mocked coverage. Live model conversation and cross-device cloud chat sync remain unverified. |
+| Web research and recent news | PARTIAL | Worldwide search covers 12 named country targets across six continent buckets and validates topic matches. Actual deployed publication dates, publisher identity/original URLs, and at least eight distinct country results have not been verified with a live query. |
+| Website reader | PARTIAL | Direct HTML extraction and a separately labeled search-snippet fallback are implemented. No live deployed read proving direct page extraction was performed in this audit. |
+| Public GitHub reader | PARTIAL | Public repository reader is implemented with mocked/automated coverage; live deployed repository/folder/file read not verified in this audit. |
+| Cloud Python sandbox | NOT TESTED | Tensorlake remote execution remains gated by both API key and explicit zero-cost confirmation. No live sandbox execution or current account allowance verification. Restricted evaluator is not full Python. |
+| Workspace files/downloads | PARTIAL | Backend uses Turso primary when configured, otherwise legacy PostgreSQL or temporary in-memory fallback. Browser workspace and backup helpers have executable Node tests. Live cloud CRUD, file download and cross-device restore remain unverified. |
+| Chat export/import | PARTIAL | Executable tests cover HTML export/import, workspace identity in backups, legacy backup preservation, invalid data rejection, storage-failure rollback, and browser-local CRUD. Real Android/browser file picker/download remains unverified. |
+| Access, CORS, rate limits, SSRF and security | PARTIAL | Access-code enforcement, CORS, rate limits, filename validation, public URL checks and redirect validation have automated coverage. Not a security certification; DNS rebinding and broader abuse cases remain. |
+| Performance and error handling | PARTIAL | Bounded concurrency, timeouts and error handling have source/tests. Render static-site logs confirm root-level Python dependencies (including backend-only packages) are installed even though the static site has an empty build command and publishes `static`; this is avoidable build work, but no safe supported service-setting change was made. No load or latency benchmark. |
+| Continuous integration | VERIFIED | Latest confirmed successful run for application revision `7fb91f5` is GitHub Actions [run #334](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/48498179213). Job steps for dependency installation, backend compile, frontend JS syntax, frontend behavior tests and backend tests all completed successfully. CI for the 2026-12-11 UI-copy/test commits had not yet appeared when checked. |
 
 ## Current audit evidence (2026-11-29)
 
@@ -268,3 +270,29 @@ Status meanings:
 3. Remove root Python dependency installation from the static-site build only when a supported safe Render configuration update is available.
 4. Verify real multi-country news output with publisher publication dates, original article URLs, and at least eight distinct country buckets; distinguish direct webpage extraction from search-snippet fallback.
 5. Finish browser/mobile backup-download and workspace workflows. Keep remote Python execution disabled unless current zero-cost allowance is independently confirmed.
+
+
+## Current audit evidence (2026-12-11)
+
+- Re-inspected current `main`, `app.py`, `turso_cache.py`, `static/app.js`, `static/index.html`, health/Turso/backup/routing tests, Render service configuration, deploy history, events and logs.
+- Found that the previous tracker header was stale: current main had moved from PostgreSQL-primary assumptions to Turso-primary cloud storage. Current code uses Turso when both `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are configured; PostgreSQL URL candidates are only fallback when Turso is not configured. The health route skips the legacy Neon probe when Turso is primary and reports a separate `turso_connection` result. This is a code-path fact, not proof that the current deployed Turso connection or cloud persistence is healthy.
+- Latest pre-audit application revision `7fb91f51d40118cbe4e29e7118bfbaac7ba93e36` has GitHub Actions run #334 completed successfully. All job steps passed: install dependencies, compile backend, check frontend JavaScript syntax, run frontend behavior tests, and run backend tests.
+- Render backend deployment `dep-dcd5gdq4pd0s73f1vt70` and frontend deployment `dep-dcd5gdubg5pc73bpj90g` for `7fb91f5` both reached live on 2026-12-10. Backend logs show Uvicorn startup complete on port 10000 and Render root HEAD/GET probes returned HTTP 200. These root probes do not verify `/api/health` or database persistence.
+- Render backend settings still show an empty `healthCheckPath` although `render.yaml` declares `/api/health`. No supported safe service-settings update operation was used.
+- Render static-site build logs show Python requirements being installed (including LiteLLM, Tensorlake, FastAPI and database packages) even though the frontend has an empty build command and publishes only `static`. This is confirmed avoidable build work; no service-setting change was made.
+- Direct external requests to `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com/` failed DNS resolution from this audit runtime. No current live health JSON, Turso connection status, or public frontend response is claimed.
+- Found stale UI copy in `static/index.html`: it said chats and memory were stored only on-device despite the current local-first/cloud-sync implementation in `static/app.js`. Updated the sidebar wording to: “Chats and memory are saved locally and synced to cloud storage when connected. Export a backup before changing devices or clearing browser data.”
+- Added `tests/frontend_copy.test.cjs` to assert the corrected wording and prevent regression to the misleading device-only claim. Test-file commit: `d4bb9e5e149bbfd849c3b578d19460542ab9d647`; UI correction commit: `1f4eabba3b9e8989c4f04e7b2b1c96a7380acc11`.
+- Render automatically queued backend and frontend deployments for the new commits. At audit time the test commit was building and the UI commit was queued; these new revisions were not yet verified live. GitHub had not yet returned a workflow run associated with `1f4eabba`; run #334 remains evidence only for the preceding `7fb91f5` revision.
+- No secrets or environment variables were read or changed. No billing/plan change, paid dependency, paid provider call, or remote Python execution occurred. Current Turso plan/quota was not independently verified; do not assume it is free.
+- Status: prior backend/frontend revision `7fb91f5` VERIFIED live; latest UI/test revision pending CI and deployment; backend health PARTIAL; Turso live connection and cloud persistence PARTIAL; AI providers/chat, news, webpage reader, GitHub reader, workspace and export/import PARTIAL; cloud Python sandbox NOT TESTED.
+
+## Updated next priorities (2026-12-11)
+
+1. Confirm GitHub CI for `d4bb9e5` and `1f4eabba`, then verify both Render deployments reach live.
+2. Obtain a current `/api/health` response from a reachable client and verify the redacted `turso_connection` field without exposing credentials.
+3. Run authenticated Turso-backed profile and workspace create/read/update/delete checks, then verify the same workspace ID after backup restore on a second device. Do not claim durable cloud memory before this succeeds.
+4. Correct the Render health-check setting only through a supported safe service-settings control; repository `render.yaml` alone does not prove the existing service uses it.
+5. Remove unnecessary Python dependency installation from the static-site build only through a supported, validated configuration change.
+6. Verify live news with original publisher URLs, publisher publication dates, and at least eight distinct country results; test direct webpage extraction separately from search-snippet fallback.
+7. Verify browser/Android backup/download, AI-provider chat and restricted-vs-remote Python behavior. Keep remote Python disabled until current zero-cost quota is independently established.
