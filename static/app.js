@@ -150,7 +150,7 @@ async function runWorkspaceCommand(command) {
       if (!saved.saved || saved.name !== name || saved.size !== size) throw new Error("Cloud save could not be verified.");
       const verify = await cloudRequest("GET", "/api/workspace/files/" + encodeURIComponent(name));
       if (verify.content !== content) throw new Error("Cloud save verification failed. The existing file was not changed.");
-      return "Saved and verified " + name + " (" + size + " bytes) in " + cloudWorkspaceStorageDescription() + ". ";
+      return "Saved and verified " + name + " (" + size + " bytes) in " + cloudWorkspaceStorageDescription() + ".";
     }
     throw new Error("Unsupported workspace command.");
   }
