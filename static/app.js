@@ -33,6 +33,11 @@ const WORKSPACE_MAX_FILES = 10;
 const WORKSPACE_MAX_FILE_BYTES = 16_384;
 const WORKSPACE_MAX_TOTAL_BYTES = 65_536;
 
+function cloudWorkspaceStorageDescription() {
+  // Keep the user-facing label provider-neutral: Turso is primary, PostgreSQL is legacy fallback.
+  return "connected cloud storage";
+}
+
 function readLocalWorkspace() {
   try {
     const parsed = JSON.parse(localStorage.getItem(WORKSPACE_STORE_KEY) || "{}");
@@ -74,7 +79,7 @@ function validateLocalFilename(name) {
   return clean;
 }
 async function runWorkspaceCommand(command) {
-  // Prefer durable PostgreSQL when the owner has connected a zero-cost database.
+  // Prefer the configured durable cloud database (Turso primary; PostgreSQL legacy fallback).
   // If no database is configured, retain the existing browser-local mode.
   let cloudEnabled = false;
   if (typeof fetch === "function") {
@@ -145,7 +150,7 @@ async function runWorkspaceCommand(command) {
       if (!saved.saved || saved.name !== name || saved.size !== size) throw new Error("Cloud save could not be verified.");
       const verify = await cloudRequest("GET", "/api/workspace/files/" + encodeURIComponent(name));
       if (verify.content !== content) throw new Error("Cloud save verification failed. The existing file was not changed.");
-      return "Saved and verified " + name + " (" + size + " bytes) in cloud PostgreSQL storage.";
+      return "Saved and verified " + name + " (" + size + " bytes) in " + cloudWorkspaceStorageDescription() + ". ";
     }
     throw new Error("Unsupported workspace command.");
   }
