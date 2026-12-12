@@ -1,7 +1,7 @@
 # Aarohi project status
 
-Last audited: 2026-12-11  
-Code revision under audit: 1f4eabba3b9e8989c4f04e7b2b1c96a7380acc11 (cloud-sync UI wording correction plus executable regression test; CI and new Render deployments pending at audit time)
+Last audited: 2026-12-12  
+Code revision under audit: 552ccfc3f15bc12b6211c34648d29bd106358064 (provider-neutral cloud workspace confirmation wording plus regression test; CI and deployments in progress at audit time)
 
 Status meanings:
 - **VERIFIED** — supported by a repeatable automated test or a current platform/runtime check.
@@ -296,3 +296,27 @@ Status meanings:
 5. Remove unnecessary Python dependency installation from the static-site build only through a supported, validated configuration change.
 6. Verify live news with original publisher URLs, publisher publication dates, and at least eight distinct country results; test direct webpage extraction separately from search-snippet fallback.
 7. Verify browser/Android backup/download, AI-provider chat and restricted-vs-remote Python behavior. Keep remote Python disabled until current zero-cost quota is independently established.
+
+
+## Current audit evidence (2026-12-12)
+
+- Inspected the current main-branch tracker, README, render.yaml, app.py, static/app.js, health tests, and frontend routing tests. README and backend health implementation confirm Turso is the primary cloud store when configured; PostgreSQL is only a legacy fallback. The frontend cloud-detection condition matches the backend health response contract (`workspace_storage=turso_configured` and `turso_connection=connected`), so no false diagnosis was made.
+- Found a concrete stale user-facing statement in `static/app.js`: after a verified cloud workspace save, Aarohi said the file was saved in "cloud PostgreSQL storage", which is misleading when Turso is the configured primary store. Also corrected an adjacent outdated comment that described PostgreSQL as the preferred cloud database.
+- Changed the confirmation to provider-neutral wording ("connected cloud storage") and extracted the label into `cloudWorkspaceStorageDescription()`. Added `tests/frontend_storage_label.test.cjs`, a Node regression test for the helper and the obsolete phrase. This does not change storage selection, persistence behavior, credentials, or database routing.
+- Application changes: `9f0a707b22026fdbe20133ddf0be95c3b52de51a` (wording/comment correction); `196a16994b3a590a03bca368884055a8326ee0b4` (sentence polish); `552ccfc3f15bc12b6211c34648d29bd106358064` (new regression test).
+- GitHub Actions CI run #339 (`48927095985`) was in progress at the time of this tracker update; dependency installation was still running, so no pass is claimed yet.
+- Render auto-deploys for the UI change were still in progress/queued when checked: backend deploy `dep-dcec7k49v7es73bc4990` (commit `9f0a707`) was updating; frontend deploy `dep-dcec7k49v7es73bc49i0` was building; deployments for test commit `552ccfc` were queued. Prior revision `17ee50b` had reached live on both services on 2026-12-11.
+- Current Render service configuration still shows backend Free plan, branch main, auto-deploy enabled, but empty `healthCheckPath`; repository `render.yaml` specifies `/api/health`. Frontend remains a static site publishing `static`, with an empty build command.
+- Frontend Render build logs again show root `requirements.txt` packages being installed (including FastAPI, LiteLLM, Tensorlake and backend dependencies) even though the static service publishes `static` with no build command. This is unnecessary build work. No safe supported static-site settings update operation was available in the connected Render tools, so service configuration was not changed.
+- Render request-log query returned no entries in the inspected window. Direct web fetches of `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com` were not accessible from this audit environment. Therefore no current public HTTP status or live Turso connection is claimed.
+- Current feature status: backend and frontend previous revision `17ee50b` verified deployed; current wording revision PARTIAL pending deployment; health PARTIAL; Turso live connectivity and cross-device memory/workspace PARTIAL; AI provider/chat, global news, live webpage reader, Android, backup/restore and security/performance remain PARTIAL; cloud Python sandbox NOT TESTED.
+- No API keys or secrets were read or changed. No paid dependency, provider call, sandbox execution, plan upgrade, or billing change was made. No third-party free quota was assumed.
+
+## Updated next priorities (2026-12-12)
+
+1. Confirm CI run #339 and both Render deployments for the wording/test commits.
+2. Obtain a real deployed `/api/health` response and verify `turso_connection=connected` before claiming cloud storage works.
+3. Complete a safe workspace save/read/delete and profile save/load round-trip under the existing access controls; verify with the same backup-restored workspace ID on another browser/device before marking cross-device persistence VERIFIED.
+4. Resolve the Render backend health-check mismatch and remove static-site backend dependency installation only through a supported service configuration update; do not add paid build tooling.
+5. Verify live news publication dates, publishers, original URLs and at least eight distinct country results; separately test direct live-page extraction versus search-snippet fallback.
+6. Keep live provider/sandbox tests gated until the configured account's zero-cost quota is confirmed. Do not mark the restricted evaluator as full Python.
