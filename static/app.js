@@ -210,6 +210,33 @@ let cloudSyncQueue = Promise.resolve();
 function cloudProfileHeaders() {
   return { "Content-Type": "application/json", "X-Aarohi-Access-Code": accessCode, "X-Aarohi-Workspace-ID": workspaceId };
 }
+function cloudProfileMatchesSnapshot(snapshot, cloud) {
+  if (!snapshot || !cloud || cloud.temporary !== false) return false;
+  if (!["turso", "postgresql"].includes(cloud.storage)) return false;
+  if (cloud.memory !== snapshot.memory || !Array.isArray(cloud.sessions)) return false;
+
+  const normalizeSession = session => {
+    if (!session || typeof session !== "object") return null;
+    const normalizeMessages = field => (Array.isArray(session[field]) ? session[field] : [])
+      .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+      .slice(-40)
+      .map(item => ({ role: String(item.role).slice(0, 20), content: item.content.slice(0, 20000) }));
+    return {
+      id: String(session.id || "").slice(0, 80),
+      title: String(session.title || "Chat").slice(0, 120),
+      updatedAt: session.updatedAt ?? 0,
+      messages: normalizeMessages("messages"),
+      apiHistory: normalizeMessages("apiHistory"),
+    };
+  };
+
+  const expected = snapshot.sessions.map(normalizeSession).filter(Boolean).sort((a, b) => a.id.localeCompare(b.id));
+  const actual = cloud.sessions.map(normalizeSession).filter(Boolean).sort((a, b) => a.id.localeCompare(b.id));
+  return expected.length === snapshot.sessions.length &&
+    actual.length === cloud.sessions.length &&
+    JSON.stringify(actual) === JSON.stringify(expected);
+}
+
 function syncCloudProfile() {
   if (!cloudProfileEnabled) return;
   const snapshot = {
@@ -222,15 +249,26 @@ function syncCloudProfile() {
       headers: cloudProfileHeaders(),
       body: JSON.stringify(snapshot),
     });
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(data.detail || "Cloud profile sync failed.");
+    const saved = await response.json().catch(() => ({}));
+    if (!response.ok || saved.saved !== true || saved.temporary !== false ||
+        !["turso", "postgresql"].includes(saved.storage)) {
+      throw new Error(saved.detail || "Cloud profile save was not confirmed by the server.");
+    }
+
+    // A successful HTTP write is not enough: read the profile back and compare
+    // every persisted field before reporting cloud sync as healthy.
+    const verifyResponse = await fetch(API_BASE + "/api/profile", {
+      method: "GET",
+      headers: cloudProfileHeaders(),
+    });
+    const verified = await verifyResponse.json().catch(() => ({}));
+    if (!verifyResponse.ok || !cloudProfileMatchesSnapshot(snapshot, verified)) {
+      throw new Error("Cloud profile save could not be verified by reading it back.");
     }
   }).then(() => {
     cloudSyncError = "";
     refreshMemoryStatus();
   }).catch(error => {
-    // Keep cloud sync enabled so a later save can retry after a transient outage.
     cloudSyncError = "Cloud sync issue: " + (error.message || "unavailable") + ". Local data and backups remain available.";
     refreshMemoryStatus();
   });
