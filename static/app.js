@@ -218,9 +218,12 @@ function cloudProfileMatchesSnapshot(snapshot, cloud) {
   const normalizeSession = session => {
     if (!session || typeof session !== "object") return null;
     const normalizeMessages = field => (Array.isArray(session[field]) ? session[field] : [])
-      .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+      .filter(item => item && typeof item === "object" && !Array.isArray(item))
       .slice(-40)
-      .map(item => ({ role: String(item.role).slice(0, 20), content: item.content.slice(0, 20000) }));
+      .map(item => ({
+        role: String(item.role || "user").slice(0, 20),
+        content: String(item.content ?? "").slice(0, 20000),
+      }));
     return {
       id: String(session.id || "").slice(0, 80),
       title: String(session.title || "Chat").slice(0, 120),
