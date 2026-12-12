@@ -272,6 +272,7 @@ function syncCloudProfile() {
     cloudSyncError = "";
     refreshMemoryStatus();
   }).catch(error => {
+    // Keep cloud sync enabled so a later save can retry after a transient outage.
     cloudSyncError = "Cloud sync issue: " + (error.message || "unavailable") + ". Local data and backups remain available.";
     refreshMemoryStatus();
   });
