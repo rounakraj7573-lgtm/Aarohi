@@ -87,9 +87,14 @@ async function runWorkspaceCommand(command) {
       const health = await fetch(API_BASE + "/api/health");
       if (health.ok) {
         const healthData = await health.json();
-        cloudEnabled = healthData.workspace_storage === "turso_configured" && healthData.turso_connection === "connected";
+        cloudEnabled = healthData.workspace_storage === "turso_configured" &&
+          healthData.turso_connection === "connected" &&
+          healthData.workspace_connection === "connected";
       }
     } catch {}
+  }
+  if (!cloudEnabled && command.requireCloud === true) {
+    throw new Error("Cloud storage is not currently reachable. Your restored backup remains saved on this device; no cloud success is being reported.");
   }
   if (cloudEnabled) {
     const cloudRequest = async (method, path, body) => {
@@ -109,10 +114,20 @@ async function runWorkspaceCommand(command) {
     // Migrate browser-local files into an empty cloud workspace, and add only
     // missing names when cloud files already exist. Never overwrite cloud content.
     const cloudIndex = await cloudRequest("GET", "/api/workspace/files");
+    if (cloudIndex.temporary !== false || !["turso", "postgresql"].includes(cloudIndex.storage)) {
+      throw new Error("The server did not confirm durable cloud workspace storage.");
+    }
     const cloudNames = new Set((cloudIndex.files || []).map(file => file.name));
     for (const [localName, localContent] of Object.entries(readLocalWorkspace())) {
       if (!cloudNames.has(localName)) {
-        await cloudRequest("PUT", "/api/workspace/files", { name: localName, content: localContent });
+        const saved = await cloudRequest("PUT", "/api/workspace/files", { name: localName, content: localContent });
+        if (!saved.saved || saved.temporary !== false || saved.name !== localName) {
+          throw new Error("Cloud migration was not confirmed for " + localName + ".");
+        }
+        const verified = await cloudRequest("GET", "/api/workspace/files/" + encodeURIComponent(localName));
+        if (verified.content !== localContent) {
+          throw new Error("Cloud migration read-back failed for " + localName + ".");
+        }
         cloudNames.add(localName);
       }
     }
@@ -276,6 +291,7 @@ function syncCloudProfile() {
     cloudSyncError = "Cloud sync issue: " + (error.message || "unavailable") + ". Local data and backups remain available.";
     refreshMemoryStatus();
   });
+  return cloudSyncQueue;
 }
 async function loadCloudProfile() {
   try {
@@ -443,6 +459,24 @@ async function importAarohiBackup(file) {
   activeSessionId = sessions[0]?.id || "";
   if (activeSessionId) openSession(activeSessionId); else newChat();
   renderChatList();
+
+  // A restored backup must sync its profile and workspace immediately, not
+  // wait for the user to send another chat message or open Workspace.
+  if (cloudProfileEnabled) await syncCloudProfile();
+  if (Object.keys(importedWorkspace).length) {
+    try {
+      await runWorkspaceCommand({ method: "GET", requireCloud: true });
+    } catch (error) {
+      cloudSyncError = "Backup restored locally; cloud workspace sync is pending: " +
+        (error.message || "cloud storage unavailable") + ".";
+      refreshMemoryStatus();
+    }
+  }
+  return cloudSyncError
+    ? "Aarohi backup restored on this device. " + cloudSyncError
+    : (cloudProfileEnabled
+      ? "Aarohi backup restored and cloud profile sync verified."
+      : "Aarohi backup restored on this device. Cloud profile sync is not connected.");
 }
 function makeTitle(text) {
   const clean = String(text || "New chat").replace(/\s+/g, " ").trim();
@@ -855,7 +889,11 @@ document.querySelector("#chat-search")?.addEventListener("input", renderChatList
 document.querySelector("#export-backup")?.addEventListener("click", exportAarohiBackup);
 document.querySelector("#import-backup")?.addEventListener("click", () => document.querySelector("#backup-file")?.click());
 document.querySelector("#backup-file")?.addEventListener("change", async event => {
-  try { await importAarohiBackup(event.target.files?.[0]); window.alert("Aarohi backup restored on this device."); }
-  catch (error) { window.alert(error.message || "Could not restore backup."); }
+  try {
+    const result = await importAarohiBackup(event.target.files?.[0]);
+    window.alert(result || "Aarohi backup restored on this device.");
+  } catch (error) {
+    window.alert(error.message || "Could not restore backup.");
+  }
   event.target.value = "";
 });
