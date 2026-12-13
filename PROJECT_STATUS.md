@@ -1,3 +1,52 @@
+# Current status snapshot — 2026-12-13
+
+This snapshot supersedes older status rows below where deployment revisions or feature evidence have changed.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| Backend deployment | VERIFIED | Render service `srv-dbj1f23bc2fs73bj179g` is active on Free; deploy `dep-dcecucbm6fec73a79hpg` for commit `164b31d` reached `live` on 2026-12-12. Startup completed; Render root HEAD/GET probes returned 200. |
+| Frontend deployment | VERIFIED | Static service `srv-dbk5bm0u01pc7393jgtg`; deploy `dep-dcecuca4lgvc73egfga0` for commit `164b31d` reached `live` on 2026-12-12. |
+| GitHub CI | VERIFIED | Push workflow run #345 for `164b31ddd5fee057d523d35193d1a20102d2b4fb` completed successfully. Install, backend compile, frontend syntax, frontend behavior tests, and backend tests all passed. |
+| Backend external health | PARTIAL | Current Render service configuration still has an empty `healthCheckPath`; repository `render.yaml` declares `/api/health`. Render log query returned no matching `/api/health` request entries. External direct fetch was unavailable from this audit environment. Root probes do not prove health JSON or database health. |
+| Turso cloud connection | PARTIAL | Current code probes Turso with `check_turso_connection()` and exposes a connection result in health. Current deployment logs contain no fresh health request/result. No live DB CRUD or quota confirmation. |
+| Permanent cloud profile/memory | PARTIAL | Main-branch frontend now verifies profile POST by GET/read-back comparison, normalizes cloud profile data before comparison, and keeps sync enabled after transient failures so later changes can retry. CI passed, but no deployed authenticated profile round-trip was observed. |
+| Workspace files/download | PARTIAL | Cloud workspace code verifies file save by reading it back; browser-local fallback remains. No live authenticated create/read/download/delete or cross-device test. |
+| Frontend/mobile | PARTIAL | Current frontend source deployed; Node behavior tests pass in CI. No real Android/browser interaction or accessibility session. |
+| AI providers/chat | PARTIAL | Provider registry and mocked tests exist. No live model request was made; provider quota/cost was not assumed free. |
+| Global research/news | PARTIAL | Multi-country routing and topic/date validation are implemented and tested. No live deployed query validating original publisher dates/URLs and at least eight country results. |
+| Webpage reader | PARTIAL | Direct HTML extraction and separately labeled search-snippet fallback are implemented; no live page extraction test. |
+| Public GitHub reader | PARTIAL | Implementation/tests exist; no live deployed repository/folder/file read in this audit. |
+| Cloud Python sandbox | NOT TESTED | Remote execution remains gated; no live sandbox call and no current zero-cost quota verification. |
+| Chat export/import | PARTIAL | Automated browser backup/restore tests exist; no real device file-picker/download flow. |
+| Security/CORS/rate limits | PARTIAL | Source and automated coverage exist; no comprehensive security/load test. |
+| Performance/build efficiency | PARTIAL | Frontend static build still installs root Python/backend requirements before skipping its empty build command. No supported safe Render service-settings update was available. |
+
+## Current audit evidence (2026-12-13)
+
+- Re-read current `main` branch files: `PROJECT_STATUS.md`, `render.yaml`, `README.md`, `app.py`, `turso_cache.py`, `static/app.js`, and current health/Turso/frontend regression tests.
+- Current main application source SHA for `app.py`: `073c0ced23dea26cc6cfcd1051a9c439dc04c108`; current `static/app.js` SHA: `e115ee55dc46f77ea958d79d1da1765d5eb56efa`.
+- Current frontend profile sync code verifies a successful profile save by reading the profile back and comparing the persisted snapshot. On failure it retains local data, surfaces a sync warning, and leaves cloud sync enabled for a later retry. This is source-level behavior, not proof of successful production persistence.
+- Latest inspected application commits include `b2278ce` (verify cloud profile persistence after each sync), `cb8df65` (match cloud profile verification to backend normalization), and `164b31d` (preserve cloud sync retry behavior note).
+- GitHub Actions push run [#345](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/48931612116) for commit `164b31ddd5fee057d523d35193d1a20102d2b4fb` completed with conclusion `success`. All steps passed: dependency install, backend compile, frontend JavaScript syntax, frontend behavior tests, and backend tests.
+- Render backend deploy `dep-dcecucbm6fec73a79hpg` and frontend deploy `dep-dcecuca4lgvc73egfga0` for commit `164b31d` both reached `live` on 2026-12-12. Backend logs show application startup complete, Uvicorn on port 10000, and Render root HEAD/GET requests returned 200.
+- Backend Render service is active on the Free plan, branch `main`, auto-deploy enabled, but actual `healthCheckPath` remains empty while `render.yaml` specifies `/api/health`.
+- A Render request-log query filtered for `/api/health` returned no matching records in the inspected window. Error/warning app-log query also returned no matching records. This does not establish database health; no fresh Turso health result is available.
+- Frontend build logs for the latest deployment show root Python requirements being installed, including FastAPI, LiteLLM, Tensorlake, psycopg and related backend packages; Render then reports `Empty build command; skipping build` and publishes `static`. This is avoidable build work. Render service settings expose no supported safe update operation in the connected controls, so no live configuration was changed.
+- Direct public requests to `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com/` were inaccessible from this audit environment. No public external HTTP response is claimed.
+- No reproducible application-code defect was established in this run; the latest source already includes profile read-back verification and retry preservation, and CI is green. No speculative application change was made.
+- Cost/safety: no secret or environment variable was read or changed; no plan, billing, dependency, provider call, or remote sandbox execution was initiated. Turso's current quota was not independently verified and is not assumed free.
+
+## Updated next priorities (2026-12-13)
+
+1. Obtain a current deployed `/api/health` response from a reachable client and verify `turso_connection=connected`.
+2. Perform authenticated profile save/read-back and workspace create/read/download/delete using the deployed API; verify same profile/workspace identity after restore on a second browser/device.
+3. Reconcile the actual Render backend health-check setting through a supported service-settings control; do not assume `render.yaml` changed an existing service.
+4. Remove static-site installation of backend Python requirements only through a supported, validated Render configuration change.
+5. Verify a live multi-country news result set for original publisher URLs, publisher publication dates, and at least eight distinct country results; separately test direct webpage extraction versus search-snippet fallback.
+6. Keep provider and Python sandbox live tests gated until the existing account's zero-cost allowance is independently confirmed.
+
+---
+
 # Aarohi project status
 
 Last audited: 2026-12-12  
