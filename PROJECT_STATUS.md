@@ -1,3 +1,48 @@
+# Current status snapshot — 2026-12-15
+
+This snapshot supersedes earlier status rows where newer evidence is recorded below.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| Backend deployment | VERIFIED | Render deploy `dep-dcfm99ldisgs73fii7b0` for main revision `44346b4` is live. Uvicorn startup completed on port 10000; Render internal HEAD / returned 200 and the service was marked live. |
+| Frontend deployment | VERIFIED | Render static deploy `dep-dcfm99lmog8s73dfdkng` for revision `44346b4` is live and the site was published. |
+| GitHub CI | VERIFIED | Push workflow #350 for application fix `72aa89e` completed successfully. All steps passed: dependencies, backend compile, frontend syntax, frontend behavior tests, and backend tests. |
+| Backend external health | PARTIAL | Actual Render service configuration still has an empty `healthCheckPath`, while `render.yaml` specifies `/api/health`. Public fetch from this audit runtime failed DNS resolution; no public health JSON is claimed. |
+| Turso cloud connection | PARTIAL | Source implements authenticated health and read/write checks, but no current health response or live Turso result was available. |
+| Permanent cloud profile/memory | PARTIAL | Save/read-back and backup-restore sync code/tests exist; no authenticated production round-trip or second-device verification was performed. |
+| Workspace files/download | PARTIAL | Turso-primary CRUD and read-after-write verification exist in source; no deployed authenticated create/read/download/delete cycle was performed. |
+| Frontend/mobile | PARTIAL | Static deploy is live; physical Android/browser interaction remains untested. |
+| AI providers/chat | PARTIAL | Provider registry and mocked tests exist; no live model call was made and no provider quota is assumed free. |
+| Research/news | PARTIAL | Worldwide search and date/topic validation exist; no live multi-country publisher/date/original-URL validation was performed. |
+| Webpage reader | PARTIAL | Direct-page extraction and separately labeled snippet fallback exist; no live deployed page extraction was tested. |
+| Public GitHub reader | PARTIAL | Source/tests exist; no live deployed repository read was tested. |
+| Cloud Python sandbox | NOT TESTED | No remote execution. Keep gated until the account's $0 allowance is independently confirmed. |
+| Chat export/import | PARTIAL | Backup/restore tests exist; real browser/mobile file picker and cross-device restore were not tested. |
+| Security/CORS/rate limits | PARTIAL | Source and automated coverage exist; no comprehensive security or load assessment. |
+| Performance/build efficiency | PARTIAL | Frontend Render build again installed the repository-root Python requirements (FastAPI, LiteLLM, Tensorlake, psycopg and related packages), then reported an empty build command and published `static`. No supported safe update operation for the existing static service was available. |
+
+## Current audit evidence (2026-12-15)
+
+- Inspected current main-branch `PROJECT_STATUS.md`, `render.yaml`, and `README.md`; recent commit history confirms application fix `72aa89e` followed by tracker commit `44346b4`.
+- Confirmed the stale Turso health assertion fix from `72aa89e` is validated by GitHub Actions push run [#350](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/49206665494). The job completed successfully: dependency installation, backend compilation, frontend JavaScript syntax, frontend behavior tests, and backend pytest all passed.
+- Confirmed the subsequent tracker revision `44346b46a178a8d00f4303ef294ea2cc48465f81` is live on both Render services: backend deploy `dep-dcfm99ldisgs73fii7b0`; frontend deploy `dep-dcfm99lmog8s73dfdkng`. Backend logs show application startup complete, Uvicorn listening on port 10000, internal HEAD / 200, internal GET / 200, and Render marked the service live.
+- Actual backend Render service configuration remains Free, branch `main`, auto-deploy enabled, but `healthCheckPath` is empty despite `render.yaml` specifying `/api/health`. No supported update-service operation was available through the connected Render controls; no service recreation or risky replacement was attempted.
+- Actual frontend configuration is a static site with empty build command and publish path `static`. Its latest build logs show installation of the root Python requirements (including FastAPI, LiteLLM, Tensorlake, psycopg and related packages), then “Empty build command; skipping build” and successful static publishing. This is confirmed avoidable build work; no supported safe update operation for the existing service was available.
+- Public requests to `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com/` failed DNS resolution in both the web and container audit environments. Render request-log queries showed no matching `/api/health` request in the inspected window. Therefore no public HTTP status or live Turso connection is claimed; internal root probes are not equivalent to public health JSON.
+- No live AI-provider call, news query, direct webpage read, authenticated cloud profile/workspace CRUD, Android session, or remote Python execution was initiated. Provider quotas and Turso free limits are not assumed.
+- Cost/safety: no secrets or environment variables were read or changed; no paid dependency, provider call, sandbox execution, plan upgrade, or billing change was initiated.
+
+## Updated next priorities (2026-12-15)
+
+1. Obtain a reachable deployed `/api/health` response and verify `turso_connection=connected` without exposing credentials.
+2. Perform authenticated profile save/read-back and workspace create/read/download/delete against the deployed API; verify backup restoration using the same workspace ID on another browser/device.
+3. Resolve the existing backend health-check setting only through a supported safe Render service update; do not recreate production services merely to change one setting.
+4. Remove root Python dependency installation from the static frontend build only through a supported, validated configuration; avoid paid tooling.
+5. Verify live multi-country news publisher dates and original URLs, and separately verify direct-page extraction versus snippet fallback.
+6. Keep live provider and Python sandbox tests gated until the account's intended usage is confirmed to cost $0.
+
+---
+
 # Current status snapshot — 2026-12-14
 
 This snapshot supersedes older status rows below where deployment revisions or feature evidence have changed.
