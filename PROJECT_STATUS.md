@@ -1,3 +1,50 @@
+# Current status snapshot — 2026-12-16
+
+This snapshot supersedes earlier rows where newer evidence is recorded below.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| Backend deployment | VERIFIED | Render deploy `dep-dcgb38fb9u1s73elg250` for main revision `006f905` is live. Latest logs show Uvicorn startup complete on port 10000, internal HEAD / 200 and GET / 200. |
+| Frontend deployment | VERIFIED | Render static deploy `dep-dcgb38fb9u1s73elg2eg` for revision `006f905` is live and site publishing completed. |
+| GitHub CI | VERIFIED | Push workflow #352 for tracker revision `006f905` completed successfully. All job steps passed: dependency installation, backend compilation, frontend syntax, frontend behavior tests, and backend tests. The application correction `72aa89e` is also covered by successful run #350. |
+| Backend external health | PARTIAL | Actual Render `healthCheckPath` remains empty while `render.yaml` specifies `/api/health`. Render request-log query for `GET /api/health` returned no matching requests in the last seven days. Historical Dec 10 logs show GET returned 200 while legacy Neon connectivity diagnostics failed; this is not current Turso evidence. Public fetch from this audit runtime failed DNS resolution. |
+| Turso cloud connection | PARTIAL | Source implements Turso-primary workspace/profile storage and an authenticated read/write health probe. No current health response or live Turso result is available; credentials/values were not read. |
+| Permanent cloud profile/memory | PARTIAL | Profile save/read code and mocked database round-trip tests exist. No authenticated production round-trip or second-device verification was performed. |
+| Workspace files/download | PARTIAL | Turso-primary CRUD and test coverage exist; no deployed authenticated create/read/download/delete cycle was performed. |
+| Frontend/mobile | PARTIAL | Static deploy is live; HTML includes mobile navigation and backup import/export controls. Physical Android/browser interaction remains untested. |
+| AI providers/chat | PARTIAL | Provider registry and mocked tests exist; no live model call was made and no provider quota is assumed free. |
+| Research/news | PARTIAL | Search and date/topic validation code exists; no live multi-country publisher/date/original-URL validation was performed. |
+| Webpage reader | PARTIAL | Direct-page extraction and separately labeled snippet fallback exist in source; no live deployed page extraction was tested. |
+| Public GitHub reader | PARTIAL | Source/tests exist; no live deployed repository read was tested. |
+| Cloud Python sandbox | NOT TESTED | No remote execution. Explicit zero-cost gate exists in source; no provider quota was independently confirmed. |
+| Chat export/import | PARTIAL | Backup/restore tests and UI controls exist; real browser/mobile file-picker and cross-device restore were not tested. |
+| Security/CORS/rate limits | PARTIAL | Source includes CORS restrictions, security headers and request limits; no comprehensive security/load assessment. |
+| Performance/build efficiency | PARTIAL | Latest frontend build logs again show installation of root Python requirements (FastAPI, LiteLLM, Tensorlake, psycopg and related packages), followed by empty-build-command skip and successful static publish. This is confirmed unnecessary work. No supported safe update-service operation was exposed by the connected Render tools. |
+
+## Current audit evidence (2026-12-16)
+
+- Inspected current main-branch `PROJECT_STATUS.md`, `render.yaml`, `requirements.txt`, `Dockerfile`, `app.py`, `turso_cache.py`, `static/index.html`, and relevant backend tests.
+- GitHub main currently ends at tracker commit `006f9058359dc7edaa3962528df16654aa9a3c12`. Push workflow [#352](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/49453979135) for that commit completed successfully; every job step passed. Push workflow [#350](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/49206665494) for application fix `72aa89e` also completed successfully.
+- Confirmed both latest Render deploys for `006f905` are live: backend `dep-dcgb38fb9u1s73elg250`, frontend `dep-dcgb38fb9u1s73elg2eg`. Backend latest startup logs show application startup complete, Uvicorn listening on port 10000, internal HEAD / 200 and GET / 200. Render deploy/build-ended events report success.
+- Actual backend Render configuration is Free, branch `main`, auto-deploy enabled, but `healthCheckPath` is empty despite repository `render.yaml` specifying `/api/health`. No update-service operation is available through the connected Render tools; no production service recreation or risky replacement was attempted.
+- Actual frontend configuration is a static site with empty build command and publish path `static`. Latest build logs explicitly show installation of root Python requirements (including FastAPI, LiteLLM, Tensorlake, psycopg and related packages), then “Empty build command; skipping build” and successful static publishing. This remains avoidable build work; no supported safe update-service operation was available.
+- Render request-log query for `/api/health` returned no matching requests in the last seven days. Historical Dec 10 application logs show GET `/api/health` returned 200 while the legacy Neon check logged a driver-parameter ProgrammingError; a HEAD request to that path returned 405. These historical logs predate the current Turso-primary deployment and must not be treated as current Turso status.
+- Direct public fetches of backend `/api/health` and frontend root failed DNS resolution in the audit runtime. Therefore no current public HTTP response or live Turso connection is claimed.
+- Current source shows Turso is primary when configured; if cloud storage is not configured, workspace endpoints explicitly use temporary in-memory storage. Cloud profile and workspace API operations require the access code and a stable workspace ID. Existing mocked tests cover Turso profile/workspace round-trips, but no authenticated production database operations or cross-device tests were run.
+- No live AI-provider call, news query, direct webpage extraction, authenticated cloud profile/workspace CRUD, Android session, or remote Python execution was initiated. The frontend HTML includes backup export/import controls, but UI workflows remain unverified.
+- Cost/safety: no secrets or environment-variable values were read or changed; no paid dependency, provider call, sandbox execution, plan upgrade, or billing change was initiated. Turso and third-party quotas are not assumed free.
+
+## Updated next priorities (2026-12-16)
+
+1. Obtain a reachable deployed `GET /api/health` response and verify the live Turso connection without exposing credentials.
+2. Perform authenticated profile save/read-back and workspace create/read/download/delete against the deployed API; verify same workspace ID after backup restore on a second browser/device.
+3. Reconcile the empty Render health-check setting only through a supported safe service update; do not recreate production services merely to change one setting.
+4. Remove root Python dependency installation from the static frontend build only through a supported, validated configuration.
+5. Verify live multi-country news publisher dates and original URLs, and separately verify direct-page extraction versus snippet fallback.
+6. Keep live provider and Python sandbox tests gated until the account's zero-cost allowance is independently confirmed.
+
+---
+
 # Current status snapshot — 2026-12-15
 
 This snapshot supersedes earlier status rows where newer evidence is recorded below.
