@@ -625,6 +625,7 @@ async def health():
         # Turso is canonical when configured; PostgreSQL is legacy fallback only.
         "workspace_storage": ("turso_configured" if turso_cache_configured() else ("postgresql_configured" if database_url else "temporary_memory")),
         "workspace_connection": (turso_connection if turso_cache_configured() else neon_connection),
+        "storage_status": ("connected" if (turso_connection if turso_cache_configured() else neon_connection) == "connected" else ("not_configured" if (turso_connection if turso_cache_configured() else neon_connection) == "not_configured" else "unavailable")),
         "neon_storage": "configured" if database_url else "not_configured",
         # These names help diagnose DSN configuration without disclosing credentials or values.
         "neon_url_source": _workspace_database_url_diagnostics()["source"],
