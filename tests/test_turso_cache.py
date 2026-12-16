@@ -97,3 +97,76 @@ def test_turso_cache_is_disabled_without_both_credentials(monkeypatch):
     assert turso_cache.turso_cache_configured() is False
     assert turso_cache.get_cached_search("news") is None
     assert turso_cache.set_cached_search("news", [{"title": "Story"}]) is False
+
+
+class NativeLibsqlResult:
+    """Shape returned by libsql releases that expose rows/rows_affected."""
+
+    def __init__(self, rows=(), rows_affected=0):
+        self.rows = list(rows)
+        self.rows_affected = rows_affected
+
+
+class FakeNativeLibsqlConnection:
+    def __init__(self):
+        self.last_sql = None
+        self.last_params = None
+        self.closed = False
+
+    def execute(self, sql, params=()):
+        self.last_sql = sql
+        self.last_params = params
+        if sql.startswith("DELETE"):
+            return NativeLibsqlResult(rows_affected=1)
+        return NativeLibsqlResult(rows=[("demo.txt", "persisted")])
+
+    def close(self):
+        self.closed = True
+
+
+def test_turso_primary_adapter_normalizes_libsql_resultset(monkeypatch):
+    configure(monkeypatch)
+    native = FakeNativeLibsqlConnection()
+    monkeypatch.setattr(turso_cache, "_client", lambda: native)
+
+    connection = turso_cache.connect_turso_primary()
+    selected = connection.execute(
+        "SELECT name, content FROM aarohi_workspace_files WHERE workspace_id = %s",
+        ("workspace_1234567890",),
+    )
+    assert selected.fetchall() == [("demo.txt", "persisted")]
+
+    deleted = connection.execute(
+        "DELETE FROM aarohi_workspace_files WHERE workspace_id = %s AND name = %s",
+        ("workspace_1234567890", "demo.txt"),
+    )
+    assert deleted.rowcount == 1
+    connection.__exit__(None, None, None)
+    assert native.closed is True
+
+
+def test_turso_result_adapter_supports_dbapi_cursor(monkeypatch):
+    configure(monkeypatch)
+
+    class DbApiResult:
+        rowcount = 2
+
+        def fetchone(self):
+            return ("one",)
+
+        def fetchall(self):
+            return [("one",), ("two",)]
+
+    class DbApiConnection:
+        def execute(self, sql, params=()):
+            return DbApiResult()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(turso_cache, "_client", DbApiConnection)
+    connection = turso_cache.connect_turso_primary()
+    result = connection.execute("SELECT %s", ("value",))
+    assert result.fetchone() == ("one",)
+    assert result.fetchall() == [("one",), ("two",)]
+    assert result.rowcount == 2
