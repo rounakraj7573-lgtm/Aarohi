@@ -70,6 +70,38 @@ def check_turso_connection() -> bool:
                 pass
 
 
+class TursoResultAdapter:
+    """Expose a small DB-API cursor surface over libsql ResultSet variants."""
+
+    def __init__(self, result):
+        self._result = result
+
+    @property
+    def rowcount(self) -> int:
+        # libsql ResultSet versions expose rows_affected; DB-API cursors use
+        # rowcount. Normalize both so workspace DELETE can detect missing files.
+        value = getattr(self._result, "rowcount", None)
+        if value is None:
+            value = getattr(self._result, "rows_affected", 0)
+        try:
+            return int(value or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    def fetchone(self):
+        fetch = getattr(self._result, "fetchone", None)
+        if callable(fetch):
+            return fetch()
+        rows = getattr(self._result, "rows", None) or []
+        return rows[0] if rows else None
+
+    def fetchall(self):
+        fetch = getattr(self._result, "fetchall", None)
+        if callable(fetch):
+            return fetch()
+        return list(getattr(self._result, "rows", None) or [])
+
+
 class TursoPrimaryConnection:
     """DB-API adapter for the SQL subset shared by Aarohi storage code."""
 
@@ -86,7 +118,8 @@ class TursoPrimaryConnection:
         return sql.replace("%s", "?")
 
     def execute(self, sql: str, params=()):
-        return self.connection.execute(self._sqlite_sql(sql), tuple(params or ()))
+        result = self.connection.execute(self._sqlite_sql(sql), tuple(params or ()))
+        return TursoResultAdapter(result)
 
     def commit(self):
         return self.connection.commit()
