@@ -112,6 +112,7 @@ class FakeNativeLibsqlConnection:
         self.last_sql = None
         self.last_params = None
         self.closed = False
+        self.committed = False
 
     def execute(self, sql, params=()):
         self.last_sql = sql
@@ -119,6 +120,9 @@ class FakeNativeLibsqlConnection:
         if sql.startswith("DELETE"):
             return NativeLibsqlResult(rows_affected=1)
         return NativeLibsqlResult(rows=[("demo.txt", "persisted")])
+
+    def commit(self):
+        self.committed = True
 
     def close(self):
         self.closed = True
@@ -160,6 +164,9 @@ def test_turso_result_adapter_supports_dbapi_cursor(monkeypatch):
     class DbApiConnection:
         def execute(self, sql, params=()):
             return DbApiResult()
+
+        def commit(self):
+            pass
 
         def close(self):
             pass
