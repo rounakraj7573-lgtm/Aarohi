@@ -458,3 +458,25 @@ Status meanings:
 4. Resolve the Render backend health-check mismatch and remove static-site backend dependency installation only through a supported service configuration update; do not add paid build tooling.
 5. Verify live news publication dates, publishers, original URLs and at least eight distinct country results; separately test direct live-page extraction versus search-snippet fallback.
 6. Keep live provider/sandbox tests gated until the configured account's zero-cost quota is confirmed. Do not mark the restricted evaluator as full Python.
+
+
+## Current audit evidence (2026-12-16)
+
+- Inspected the current main commit, workflow run #356, both Render service configurations, deploy records/events, build logs, runtime logs, environment-variable key names, `render.yaml`, `app.py`, `turso_cache.py`, and health/storage tests. No secret values were retrieved.
+- Commit `14c5b34a848cbd28d879bd1f58e3ea1eb409754c` separates backend dependencies from the static frontend build: root `requirements.txt` was renamed to `backend-requirements.txt`; the backend Dockerfile copies that file into its image as `requirements.txt`; development requirements now include the renamed file.
+- GitHub Actions run #356 completed successfully. Its test job passed dependency installation, backend compilation, frontend JavaScript syntax, frontend behavior tests, and backend tests.
+- Render backend deploy `dep-dchbifnb9u1s73cim810` and frontend deploy `dep-dchbifnb9u1s73cim8hg` for commit `14c5b34` both reached `live`. Backend build logs confirm the Dockerfile installs from `backend-requirements.txt`; frontend build logs confirm an empty build command was skipped and the static site published without installing the Python backend packages.
+- Backend runtime logs show Uvicorn startup completed on port 10000 and Render's root GET returned HTTP 200. These are process/root checks only, not a successful public `/api/health` request or a Turso persistence test.
+- The backend service remains Free and active. Its live Render `healthCheckPath` is still empty, while repository `render.yaml` declares `/api/health`. The available Render tools expose no supported update operation for this existing service setting, and the workspace has no Render Blueprint. No duplicate service or paid plan was created.
+- Direct external requests to the backend health endpoint and frontend URL failed because DNS resolution was unavailable in the audit runtime. Render request logs and HTTP metrics returned no entries for the inspected interval. Therefore no live health JSON, current Turso connection state, or authenticated profile/workspace round-trip is claimed.
+- Backend environment-variable key names include `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, and `AAROHI_ACCESS_CODE`; values were not read. Code confirms Turso is primary when both Turso variables are configured and cloud profile/workspace operations use the same stable browser workspace ID. This is code-path evidence only, not proof of live persistence.
+- No secrets were changed, no paid services/API calls were added, and no billing or plan changes were made. Remote Python execution remains disabled unless its explicit zero-cost gate is enabled.
+- Status: CI and both Render deployments for `14c5b34` VERIFIED; static frontend no longer installs backend Python dependencies VERIFIED from build logs; backend process startup VERIFIED; external API health PARTIAL; Turso live connectivity and durable profile/workspace persistence UNVERIFIED; cross-device restore, live news, website reader, provider chat and Android workflows PARTIAL; cloud Python sandbox NOT TESTED.
+
+## Updated next priorities (2026-12-16)
+
+1. Obtain a real external `/api/health` response from a reachable client and verify `storage_status=connected` / `turso_connection=connected` without exposing credentials.
+2. Run authenticated profile save/load and workspace create/read/update/delete against the deployed Turso database; verify read-after-write and same-workspace-ID restoration on another browser/device.
+3. Reconcile the existing Render service's blank health-check setting only if a supported update control becomes available; do not create a replacement service.
+4. Continue combined deployed verification of multi-country news, original publisher URLs/dates, direct webpage extraction, provider chat, and browser/mobile backup workflows.
+5. Keep remote Python execution disabled unless the actual provider allowance is independently confirmed as zero-cost.
