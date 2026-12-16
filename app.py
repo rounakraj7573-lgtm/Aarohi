@@ -238,7 +238,11 @@ def _workspace_db_delete(workspace_id: str, name: str) -> bool:
                 "DELETE FROM aarohi_workspace_files WHERE workspace_id = %s AND name = %s",
                 (workspace_id, name),
             )
-            return result.rowcount > 0
+            deleted = result.rowcount > 0
+        # Confirm the row is absent after the delete transaction has committed.
+        if deleted and name in _workspace_db_load(workspace_id):
+            raise RuntimeError("Workspace delete read-after-write verification failed.")
+        return deleted
     except Exception as exc:
         print("Aarohi workspace database delete failed: " + type(exc).__name__)
         raise HTTPException(status_code=503, detail="Cloud workspace delete failed. Please retry.")
