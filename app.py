@@ -219,6 +219,9 @@ def _workspace_db_save(workspace_id: str, name: str, content: str) -> int:
                    DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()""",
                 (workspace_id, name, content),
             )
+        # Verify the committed value using a fresh connection before reporting success.
+        if _workspace_db_load(workspace_id).get(name) != content:
+            raise RuntimeError("Workspace read-after-write verification failed.")
         return size
     except HTTPException:
         raise
@@ -289,6 +292,10 @@ def _profile_db_save(workspace_id: str, memory: str, sessions: list) -> None:
                    SET memory = EXCLUDED.memory, sessions = EXCLUDED.sessions, updated_at = NOW()""",
                 (workspace_id, memory, json.dumps(sessions, ensure_ascii=False)),
             )
+        # Read back after commit; never report a cloud save that cannot be retrieved.
+        verified = _profile_db_load(workspace_id)
+        if verified.get("memory") != memory or verified.get("sessions") != sessions:
+            raise RuntimeError("Cloud profile read-after-write verification failed.")
     except HTTPException:
         raise
     except Exception as exc:
@@ -1503,7 +1510,7 @@ def _run_web_search_uncached(query: str):
 
 
 def run_web_search(query: str):
-    """Use Turso only as a disposable search cache; Neon remains canonical storage."""
+    """Use Turso as a disposable public-search cache; user data uses the configured cloud store."""
     cached = get_cached_search(query)
     if cached is not None:
         print("Aarohi search cache: hit")
