@@ -1,2 +1,2 @@
--r requirements.txt
+-r backend-requirements.txt
 pytest>=8.0,<9.0
