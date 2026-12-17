@@ -480,3 +480,26 @@ Status meanings:
 3. Reconcile the existing Render service's blank health-check setting only if a supported update control becomes available; do not create a replacement service.
 4. Continue combined deployed verification of multi-country news, original publisher URLs/dates, direct webpage extraction, provider chat, and browser/mobile backup workflows.
 5. Keep remote Python execution disabled unless the actual provider allowance is independently confirmed as zero-cost.
+
+
+## Current audit evidence (2026-12-17)
+
+- Inspected current main-branch world-news implementation/tests, PROJECT_STATUS.md, render.yaml, both Render service configurations, latest deploys/events, and available build/runtime/request logs. No environment-variable values or secrets were read.
+- Main now includes three grouped world-news retry commits: f1d62a5 retries only empty country buckets with an alternate query; 190f8a0 adds retry tests; 8f947bd corrects sparse-results retry tracking. Retry keeps the same regional edition and existing server-side publication-date validation; article URLs are deduplicated.
+- GitHub Actions push run #365 for 8f947bddaf23faad4a76b2fc4fb7d5a46e9e8371 completed successfully. Dependency installation, backend compilation, frontend JavaScript syntax, frontend behavior tests, and backend tests all passed. Tests are mocked and do not establish live publisher quality.
+- Render backend deploy dep-dchkcbouv8cc73fs32t0 and frontend deploy dep-dchkcboae00c73a5n44g for commit 8f947bddaf23faad4a76b2fc4fb7d5a46e9e8371 both reached LIVE on 2026-12-17. Backend logs show Uvicorn startup complete on port 10000 and an internal Render GET / returned HTTP 200. These are process/root checks only.
+- Latest frontend build sample shows cache download, checkout, empty build command skipped, static upload, and successful publish; no Python package installation appears in the sampled current build. The backend-requirements split from 14c5b34 appears to have removed the previously observed unnecessary Python dependency installation from this sampled static deploy.
+- Backend Render service remains Free, branch main, auto-deploy enabled, but actual healthCheckPath is empty while render.yaml declares /api/health. Connected Render tools expose no supported update-service setting operation for this existing service; no replacement service or risky change was attempted.
+- Request-log query for GET /api/health returned no matching entries in the inspected seven-day window. Direct external requests to backend health and frontend root failed DNS resolution in the audit runtime. No public health JSON, live Turso status, or public frontend response is claimed.
+- Turso is primary in source when configured; PostgreSQL is legacy fallback. Authenticated deployed profile/workspace CRUD and cross-device restore were not performed. Cloud persistence remains PARTIAL. No live provider call, live news query, direct webpage extraction, Android session, or remote Python execution was initiated; no third-party free quota is assumed.
+- Status: backend/frontend deployments VERIFIED; CI #365 VERIFIED; news retry implementation and mocked tests VERIFIED; sampled static build avoids Python package installation VERIFIED; public health PARTIAL; Turso and durable cloud memory/workspace PARTIAL; AI/chat, live news, webpage reader, GitHub reader, Android and backup/restore PARTIAL; cloud Python sandbox NOT TESTED; security/CORS/rate limits and performance PARTIAL.
+- Cost/safety: no secrets read or changed; no billing/plan change, paid dependency, paid provider call, or remote sandbox execution.
+
+## Updated next priorities (2026-12-17)
+
+1. Obtain a reachable deployed /api/health response and verify redacted Turso connection status; root HTTP 200 is not database health.
+2. Run authenticated profile save/read-back and workspace create/read/update/download/delete against deployed Turso, then verify same-workspace-ID backup restore on a second browser/device.
+3. Correct the existing Render health-check setting only if a supported service-settings control becomes available; do not recreate the service.
+4. Run live broad-world-news verification for publisher domains, original URLs, publication timestamps and distinct countries; mocked retry tests alone do not establish live quality.
+5. Separately verify direct webpage extraction versus labeled snippet fallback, provider chat, Android backup/download, and chat export/import.
+6. Keep remote Python execution disabled until actual zero-cost allowance is independently established.
