@@ -34,9 +34,14 @@ def test_world_news_search_targets_countries_across_continents(monkeypatch):
 
 def test_world_news_returns_fewer_results_instead_of_repeating_countries(monkeypatch):
     available = {target[0] for target in aarohi._WORLD_NEWS_TARGETS[:7]}
+    observed = []
 
     def fake_search(query, rss_edition=None):
-        country = query.split(" latest news", 1)[0]
+        observed.append((query, rss_edition))
+        if " news from " in query:
+            country = query.split(" news from ", 1)[1].split(" last ", 1)[0]
+        else:
+            country = query.split(" latest news", 1)[0]
         if country not in available:
             return []
         return [{
