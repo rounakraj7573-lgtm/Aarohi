@@ -1462,7 +1462,15 @@ def _run_web_search_uncached(query: str):
             country, _continent, edition = target
             subject = f"{topic} " if topic else ""
             country_query = f"{country} {subject}latest news last {days} days"
-            return _run_web_search_single(country_query, rss_edition=edition)
+            results = _run_web_search_single(country_query, rss_edition=edition)
+            if results:
+                return results
+            # Search providers can behave differently for "Country topic latest
+            # news" versus "latest topic news from Country". Retry only empty
+            # country buckets; keep the same regional edition and server-side
+            # publication-date validation so this cannot add stale articles.
+            fallback_query = f"latest {subject}news from {country} last {days} days"
+            return _run_web_search_single(fallback_query, rss_edition=edition)
 
         # Query a balanced set of countries independently. Keep concurrency
         # bounded so a wider geographic sweep does not overload free providers.
