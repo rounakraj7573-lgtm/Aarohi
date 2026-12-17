@@ -51,7 +51,35 @@ def test_world_news_returns_fewer_results_instead_of_repeating_countries(monkeyp
 
     assert len(results) == 7
     assert len({item["country_query"] for item in results}) == 7
+    # Five countries with no primary results receive one alternate-query retry.
+    assert len(observed) == 17
 
+
+
+def test_world_news_retries_empty_country_with_alternate_query(monkeypatch):
+    target = aarohi._WORLD_NEWS_TARGETS[0]
+    observed = []
+
+    def fake_search(query, rss_edition=None):
+        observed.append((query, rss_edition))
+        if len(observed) == 1:
+            return []
+        return [{
+            "title": "India announces a new public research programme",
+            "href": "https://publisher.example/india/research",
+            "published_at": "2026-11-27T08:00:00+00:00",
+        }]
+
+    monkeypatch.setattr(aarohi, "_WORLD_NEWS_TARGETS", (target,))
+    monkeypatch.setattr(aarohi, "_run_web_search_single", fake_search)
+    results = aarohi.run_web_search(WORLD_NEWS_QUERY)
+
+    assert len(observed) == 2
+    assert observed[0][1] == observed[1][1] == target[2]
+    assert "India" in observed[0][0]
+    assert "news from India" in observed[1][0]
+    assert results[0]["country_query"] == "India"
+    assert results[0]["continent_query"] == "Asia"
 
 def test_research_api_preserves_world_news_country_labels(monkeypatch):
     from fastapi.testclient import TestClient
@@ -92,8 +120,9 @@ def test_world_news_search_preserves_user_subject_in_each_country_query(monkeypa
     )
 
     assert results == []
-    assert len(observed) == 12
+    assert len(observed) == 24
     assert all(" ai " in f" {query.lower()} " for query in observed)
+    assert all("last 7 days" in query for query in observed)
 
 
 def test_country_news_requires_both_country_and_requested_subject():
