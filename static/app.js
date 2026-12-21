@@ -109,7 +109,6 @@ async function runWorkspaceCommand(command) {
         method,
         headers: {
           "Content-Type": "application/json",
-          "X-Aarohi-Workspace-ID": workspaceId,
           "X-Aarohi-Workspace-ID": workspaceId
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) })
