@@ -102,7 +102,7 @@ def test_research_api_preserves_world_news_country_labels(monkeypatch):
     client = TestClient(aarohi.app)
     response = client.post(
         "/api/research",
-        headers={"X-Aarohi-Access-Code": "test-access-code"},
+        headers={"X-Aarohi-Workspace-ID": "ws_0123456789abcdef0123456789abcdef"},
         json={"query": "worldwide latest news"},
     )
 
