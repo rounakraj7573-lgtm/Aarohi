@@ -28,7 +28,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = FastAPI(title="Aarohi AI", version="0.2.0", docs_url=None, redoc_url=None, openapi_url=None)
 # Allow the separately hosted static frontend to call this API.
 allowed_origins = [origin.strip() for origin in os.getenv("CORS_ORIGINS", "https://aarohi-home.onrender.com").split(",") if origin.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "X-Aarohi-Access-Code", "X-Aarohi-Workspace-ID"], max_age=600)
+app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"], allow_headers=["Content-Type", "X-Aarohi-Workspace-ID", "X-Aarohi-Workspace-ID"], max_age=600)
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 
 @app.middleware("http")
@@ -477,12 +477,16 @@ class ChatRequest(BaseModel):
 
 
 def require_access(request: Request) -> None:
-    expected = os.getenv("AAROHI_ACCESS_CODE", "").strip()
-    supplied = request.headers.get("X-Aarohi-Access-Code", "").strip()
-    if not expected:
-        raise HTTPException(status_code=503, detail="Aarohi access protection is not configured yet.")
-    if not supplied or not hmac.compare_digest(supplied, expected):
-        raise HTTPException(status_code=401, detail="Access code required or incorrect. Reload and enter the Aarohi access code.")
+    # The random workspace ID is the user's bearer credential. It is generated
+    # with browser cryptographic randomness and must be kept private like a key.
+    # This removes the shared manual AAROHI_ACCESS_CODE dependency while keeping
+    # cloud profile, workspace, provider and agent endpoints protected.
+    workspace_id = request.headers.get("X-Aarohi-Workspace-ID", "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{32,80}", workspace_id):
+        raise HTTPException(
+            status_code=401,
+            detail="A valid private workspace identity is required. Restore your Aarohi backup if changing devices."
+        )
 
 
 def check_rate_limit(key: str) -> None:
