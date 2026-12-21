@@ -206,10 +206,17 @@ def test_workspace_rejects_path_traversal_and_oversized_utf8_file(monkeypatch):
     assert "16 KB" in oversized.json()["detail"]
 
 
-def test_workspace_api_rejects_requests_without_configured_access(monkeypatch):
+def test_workspace_api_labels_memory_fallback_as_temporary(monkeypatch):
     monkeypatch.delenv("AAROHI_ACCESS_CODE", raising=False)
+    monkeypatch.delenv("TURSO_DATABASE_URL", raising=False)
+    monkeypatch.delenv("TURSO_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
+    monkeypatch.delenv("DATABASE_URL_POOLED", raising=False)
     response = client.get("/api/workspace/files", headers=access_headers())
-    assert response.status_code == 503
+    assert response.status_code == 200
+    assert response.json()["temporary"] is True
+    assert response.json()["storage"] == "memory"
 
 
 def test_python_runner_uses_labeled_restricted_zero_cost_fallback(monkeypatch):
