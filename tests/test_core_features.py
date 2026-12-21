@@ -23,11 +23,8 @@ def reset_in_memory_state():
     aarohi._workspace_last_seen.clear()
 
 
-def access_headers(workspace_id="test_workspace_000001"):
-    return {
-        "X-Aarohi-Access-Code": "test-access-code",
-        "X-Aarohi-Workspace-ID": workspace_id,
-    }
+def access_headers(workspace_id="ws_0123456789abcdef0123456789abcdef"):
+    return {"X-Aarohi-Workspace-ID": workspace_id}
 
 
 def test_health_response_has_no_store_and_security_headers():
@@ -115,13 +112,13 @@ def test_cors_preflight_allows_configured_frontend_origin():
         headers={
             "Origin": origin,
             "Access-Control-Request-Method": "GET",
-            "Access-Control-Request-Headers": "x-aarohi-access-code",
+            "Access-Control-Request-Headers": "x-aarohi-workspace-id",
         },
     )
 
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == origin
-    assert "x-aarohi-access-code" in response.headers["access-control-allow-headers"].lower()
+    assert "x-aarohi-workspace-id" in response.headers["access-control-allow-headers"].lower()
 
 
 def test_provider_route_requires_access_code(monkeypatch):
