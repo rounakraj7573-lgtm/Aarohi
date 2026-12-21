@@ -173,7 +173,7 @@ def test_workspace_file_crud_and_namespace_isolation(monkeypatch):
     read = client.get("/api/workspace/files/notes.txt", headers=headers)
     other_workspace = client.get(
         "/api/workspace/files/notes.txt",
-        headers=access_headers("another_workspace_00002"),
+        headers=access_headers("ws_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"),
     )
     listed = client.get("/api/workspace/files", headers=headers)
     deleted = client.delete("/api/workspace/files/notes.txt", headers=headers)
@@ -510,7 +510,7 @@ def test_workspace_routes_use_durable_database_when_configured(monkeypatch):
     monkeypatch.setattr(aarohi, "_workspace_db_save", fake_save)
     monkeypatch.setattr(aarohi, "_workspace_db_delete", fake_delete)
 
-    headers = access_headers("cross_device_workspace_12345")
+    headers = access_headers("ws_cccccccccccccccccccccccccccccccc")
     saved = client.put(
         "/api/workspace/files",
         headers=headers,
@@ -527,7 +527,7 @@ def test_workspace_routes_use_durable_database_when_configured(monkeypatch):
     assert listed.json()["storage"] == "postgresql"
     assert read.json()["content"] == "persist this"
     assert deleted.json()["deleted"] is True
-    assert "cross_device_workspace_12345" not in stored or not stored["cross_device_workspace_12345"]
+    assert "ws_cccccccccccccccccccccccccccccccc" not in stored or not stored["ws_cccccccccccccccccccccccccccccccc"]
 
 
 def test_health_accepts_explicit_neon_database_url(monkeypatch):
@@ -775,7 +775,7 @@ def test_cloud_profile_empty_memory_is_authoritative(monkeypatch):
         "_profile_db_load",
         lambda workspace_id: {"memory": "", "sessions": [], "profile_exists": True},
     )
-    response = client.get("/api/profile", headers=access_headers("profile_empty_memory_123"))
+    response = client.get("/api/profile", headers=access_headers("ws_dddddddddddddddddddddddddddddddd"))
 
     assert response.status_code == 200
     assert response.json()["profile_exists"] is True
@@ -802,7 +802,7 @@ def test_cloud_profile_routes_round_trip_memory_and_chat_history(monkeypatch):
 
     monkeypatch.setattr(aarohi, "_profile_db_load", fake_load)
     monkeypatch.setattr(aarohi, "_profile_db_save", fake_save)
-    headers = access_headers("profile_workspace_123456")
+    headers = access_headers("ws_eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee")
 
     saved = client.put(
         "/api/profile",
@@ -1277,7 +1277,7 @@ def test_turso_is_primary_for_persistent_memory_and_workspace(monkeypatch):
     assert check_turso_connection() is True
     assert anchor.execute("SELECT COUNT(*) FROM aarohi_storage_health_probe").fetchone()[0] == 0
 
-    headers = access_headers("turso_workspace_000001")
+    headers = access_headers("ws_ffffffffffffffffffffffffffffffff")
     saved_file = client.put(
         "/api/workspace/files",
         headers=headers,
