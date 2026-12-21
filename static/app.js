@@ -19,8 +19,6 @@ sessions = sessions.filter(s => s && typeof s.id === "string" && Array.isArray(s
 let activeSessionId = sessions[0]?.id || "";
 let history = [];
 let savedMemory = localStorage.getItem("aarohi_saved_memory") || "";
-let accessCode = localStorage.getItem("aarohi_access_code") || window.prompt("Enter your Aarohi access code:") || "";
-if (accessCode) localStorage.setItem("aarohi_access_code", accessCode);
 let providers = [];
 
 let workspaceId = localStorage.getItem("aarohi_workspace_id") || "";
@@ -102,7 +100,7 @@ async function runWorkspaceCommand(command) {
         method,
         headers: {
           "Content-Type": "application/json",
-          "X-Aarohi-Access-Code": accessCode,
+          "X-Aarohi-Workspace-ID": workspaceId,
           "X-Aarohi-Workspace-ID": workspaceId
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) })
@@ -223,7 +221,7 @@ function currentSession() { return sessions.find(s => s.id === activeSessionId);
 let cloudProfileEnabled = false;
 let cloudSyncQueue = Promise.resolve();
 function cloudProfileHeaders() {
-  return { "Content-Type": "application/json", "X-Aarohi-Access-Code": accessCode, "X-Aarohi-Workspace-ID": workspaceId };
+  return { "Content-Type": "application/json", "X-Aarohi-Workspace-ID": workspaceId, "X-Aarohi-Workspace-ID": workspaceId };
 }
 function cloudProfileMatchesSnapshot(snapshot, cloud) {
   if (!snapshot || !cloud || cloud.temporary !== false) return false;
@@ -613,7 +611,7 @@ memoryButton?.addEventListener("click", () => {
 
 async function loadProviders() {
   try {
-    const response = await fetch(API_BASE + "/api/providers", { headers: { "X-Aarohi-Access-Code": accessCode } });
+    const response = await fetch(API_BASE + "/api/providers", { headers: { "X-Aarohi-Workspace-ID": workspaceId } });
     if (!response.ok) throw new Error("providers unavailable");
     const data = await response.json();
     providers = Array.isArray(data.providers) ? data.providers : [];
@@ -779,15 +777,12 @@ function chooseRoute(message) {
 async function postJson(path, body) {
   const response = await fetch(API_BASE + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Aarohi-Access-Code": accessCode, "X-Aarohi-Workspace-ID": workspaceId },
+    headers: { "Content-Type": "application/json", "X-Aarohi-Workspace-ID": workspaceId, "X-Aarohi-Workspace-ID": workspaceId },
     body: JSON.stringify(body)
   });
   const data = await response.json().catch(() => ({}));
   if (response.status === 401) {
-    localStorage.removeItem("aarohi_access_code");
-    accessCode = window.prompt("Access code incorrect. Enter your Aarohi access code:") || "";
-    if (accessCode) localStorage.setItem("aarohi_access_code", accessCode);
-    throw new Error("Access code required. Please send your message again after entering the correct code.");
+    throw new Error("Aarohi workspace identity was rejected. Restore the original Aarohi backup to reconnect this workspace.");
   }
   if (!response.ok) throw new Error(data.detail || "Request failed. Please try again.");
   return data;
