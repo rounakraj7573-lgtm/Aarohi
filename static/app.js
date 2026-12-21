@@ -21,9 +21,18 @@ let history = [];
 let savedMemory = localStorage.getItem("aarohi_saved_memory") || "";
 let providers = [];
 
+function createPrivateWorkspaceId() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID().replace(/-/g, "");
+  if (!window.crypto?.getRandomValues) {
+    throw new Error("This browser cannot create a secure Aarohi workspace identity. Please use an updated browser.");
+  }
+  const bytes = new Uint8Array(32);
+  window.crypto.getRandomValues(bytes);
+  return "ws_" + Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+}
 let workspaceId = localStorage.getItem("aarohi_workspace_id") || "";
-if (!/^[A-Za-z0-9_-]{16,80}$/.test(workspaceId)) {
-  workspaceId = (window.crypto?.randomUUID?.() || ("ws_" + Date.now() + Math.random().toString(36).slice(2))).replace(/[^A-Za-z0-9_-]/g, "");
+if (!/^[A-Za-z0-9_-]{32,80}$/.test(workspaceId)) {
+  workspaceId = createPrivateWorkspaceId();
   localStorage.setItem("aarohi_workspace_id", workspaceId);
 }
 const WORKSPACE_STORE_KEY = "aarohi_workspace_files_v1";
@@ -221,7 +230,7 @@ function currentSession() { return sessions.find(s => s.id === activeSessionId);
 let cloudProfileEnabled = false;
 let cloudSyncQueue = Promise.resolve();
 function cloudProfileHeaders() {
-  return { "Content-Type": "application/json", "X-Aarohi-Workspace-ID": workspaceId, "X-Aarohi-Workspace-ID": workspaceId };
+  return { "Content-Type": "application/json", "X-Aarohi-Workspace-ID": workspaceId };
 }
 function cloudProfileMatchesSnapshot(snapshot, cloud) {
   if (!snapshot || !cloud || cloud.temporary !== false) return false;
@@ -371,7 +380,7 @@ async function importAarohiBackup(file) {
   }
   if (!parsed || parsed.app !== "Aarohi AI" || !Array.isArray(parsed.sessions)) throw new Error("This is not a valid Aarohi backup.");
   const importedWorkspaceId = parsed.workspaceId === undefined ? null : String(parsed.workspaceId);
-  if (importedWorkspaceId !== null && !/^[A-Za-z0-9_-]{16,80}$/.test(importedWorkspaceId)) {
+  if (importedWorkspaceId !== null && !/^[A-Za-z0-9_-]{32,80}$/.test(importedWorkspaceId)) {
     throw new Error("Backup workspace identity is invalid.");
   }
   // Validate the entire workspace snapshot before writing anything. Older
@@ -777,7 +786,7 @@ function chooseRoute(message) {
 async function postJson(path, body) {
   const response = await fetch(API_BASE + path, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "X-Aarohi-Workspace-ID": workspaceId, "X-Aarohi-Workspace-ID": workspaceId },
+    headers: { "Content-Type": "application/json", "X-Aarohi-Workspace-ID": workspaceId },
     body: JSON.stringify(body)
   });
   const data = await response.json().catch(() => ({}));
