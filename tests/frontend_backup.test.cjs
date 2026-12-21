@@ -65,7 +65,7 @@ function createHarness(options = {}) {
     cloudSyncError: "",
     cloudSyncQueue: Promise.resolve(),
     activeSessionId: "",
-    workspaceId: options.workspaceId || "browser_workspace_000001",
+    workspaceId: options.workspaceId || "ws_0123456789abcdef0123456789abcdef",
     makeTitle(value) { return String(value || "New chat").slice(0, 34); },
     refreshMemoryStatus() {},
     openSession() {},
@@ -99,16 +99,16 @@ function backupPayload(overrides = {}) {
 }
 
 test("backup carries the cloud workspace identity across devices", async () => {
-  const source = createHarness({ workspaceId: "shared_workspace_123456" });
+  const source = createHarness({ workspaceId: "ws_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" });
   source.api.exportAarohiBackup();
   const blob = source.getLastBlob();
   const html = await blob.text();
-  assert.match(html, /"workspaceId":"shared_workspace_123456"/);
+  assert.match(html, /"workspaceId":"ws_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"/);
 
-  const target = createHarness({ workspaceId: "different_workspace_654321" });
+  const target = createHarness({ workspaceId: "ws_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" });
   await target.api.importAarohiBackup(blob);
-  assert.equal(target.sandbox.workspaceId, "shared_workspace_123456");
-  assert.equal(target.values.get("aarohi_workspace_id"), "shared_workspace_123456");
+  assert.equal(target.sandbox.workspaceId, "ws_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+  assert.equal(target.values.get("aarohi_workspace_id"), "ws_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
 });
 
 test("HTML export round-trips chats, memory and workspace", async () => {
