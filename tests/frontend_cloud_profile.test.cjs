@@ -46,3 +46,15 @@ test("cloud profile sync writes and then reads the profile back", () => {
   assert.match(sync, /method: "GET"/);
   assert.match(sync, /cloudProfileMatchesSnapshot\(snapshot, verified\)/);
 });
+
+test("remember and save-history commands distinguish local saves from cloud verification", () => {
+  const rememberStart = source.indexOf('match = text.match(/^(?:please\\s+)?remember');
+  const historyStart = source.indexOf('if (/^(?:please\\s+)?(?:save|store)\\s+this\\s+conversation');
+  assert.ok(rememberStart >= 0 && historyStart > rememberStart);
+  const rememberBranch = source.slice(rememberStart, source.indexOf('if (/^(?:what do you remember', rememberStart));
+  const historyBranch = source.slice(historyStart, source.indexOf('if (/^(?:import|restore)', historyStart));
+  assert.match(rememberBranch, /cloudProfileEnabled/);
+  assert.match(rememberBranch, /Cloud sync is being verified in the background/);
+  assert.match(historyBranch, /cloudProfileEnabled/);
+  assert.match(historyBranch, /Cloud sync is being verified in the background/);
+});
