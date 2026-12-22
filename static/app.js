@@ -679,7 +679,9 @@ function handleLocalCommand(message) {
     savedMemory = value;
     localStorage.setItem("aarohi_saved_memory", savedMemory);
     refreshMemoryStatus();
-    return "Saved to Aarohi memory on this device. I'll use it in future chats in this browser.";
+    return cloudProfileEnabled
+      ? "Saved to Aarohi memory on this device. Cloud sync is being verified in the background."
+      : "Saved to Aarohi memory on this device. I'll use it in future chats in this browser.";
   }
   if (/^(?:what do you remember|show my memory|what is my saved memory|what language do i prefer)\??$/i.test(text)) {
     return savedMemory ? "Your saved memory: " + savedMemory : "No saved memory yet. You can say: Remember that I prefer simple Hinglish.";
@@ -734,7 +736,9 @@ function handleLocalCommand(message) {
   }
   if (/^(?:please\s+)?(?:save|store)\s+this\s+conversation\s+(?:in|to)\s+(?:my\s+)?chat history\.?$/i.test(text)) {
     saveSessions();
-    return "Chat history is automatically saved in this browser. It is device-local, not cloud-synced. Export a backup before changing devices.";
+    return cloudProfileEnabled
+      ? "Chat history is saved on this device and cloud sync is being verified in the background. Keep an exported backup before changing devices."
+      : "Chat history is automatically saved in this browser. It is device-local, not cloud-synced. Export a backup before changing devices.";
   }
   if (/^(?:import|restore) (?:my )?(?:aarohi )?backup\.?$/i.test(text)) {
     document.querySelector("#backup-file")?.click();
