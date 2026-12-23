@@ -1,3 +1,52 @@
+# Current status snapshot — 2026-12-23
+
+This snapshot supersedes earlier status rows where newer evidence is recorded below.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| Backend deployment | VERIFIED | Render backend deploy `dep-dcljlsgu01pc73e1tk50` for commit `0178eb2` is now live; deploy-ended event reports success. Startup log confirmation for this exact revision was not present in the queried log window. |
+| Frontend deployment | VERIFIED | Render static deploy `dep-dcljlsgu01pc73e1tkeg` for commit `0178eb2` is live; static publish completed successfully. |
+| GitHub CI | VERIFIED | Push workflow #386 for `0178eb2` completed successfully. Dependency install, backend compile, frontend syntax, frontend behavior tests, and backend tests all passed. |
+| CI regression corrected | VERIFIED | Previous workflow #385 for `9bb8564` failed only because a case-sensitive test expected “Cloud sync…” while the user-facing sentence correctly says “cloud sync…”. Updated `tests/frontend_cloud_profile.test.cjs` to make that wording assertion case-insensitive. Commit: `0178eb2`. |
+| Cloud memory messaging | VERIFIED | Application commit `52ada70` now says local device save plus background cloud verification when cloud profile is enabled. `9bb8564` adds a regression test for this distinction. The frontend sync routine performs PUT then GET and compares the saved snapshot before clearing the sync error. |
+| Backend health configuration | PARTIAL | Actual Render `healthCheckPath` is still empty while repository `render.yaml` specifies `/api/health`. Connected Render actions do not expose an update-existing-service operation; service recreation was not attempted. |
+| Public HTTP health | PARTIAL | Direct public fetch of backend `/api/health` and frontend root failed DNS resolution in this audit runtime. Render request-log query for `GET /api/health` returned no records in the inspected period. No public response is claimed. |
+| Turso / cloud database | PARTIAL | Source selects Turso as primary, PostgreSQL as legacy fallback, and in-memory workspace only when no cloud DB is configured. No current live storage status payload or authenticated production DB round-trip was available; no secret values were read. |
+| Permanent memory / chat history | PARTIAL | Source implements cloud profile PUT + GET read-back verification and local-data preservation on failure. No authenticated production round-trip or second-device restore was performed. |
+| Workspace files/download | PARTIAL | Source implements cloud CRUD with read-after-write verification when cloud DB is configured; in-memory fallback is explicitly temporary. No deployed authenticated create/read/download/delete cycle was performed. |
+| Frontend/mobile | PARTIAL | Frontend revision `0178eb2` is live. Static build downloaded a 389 MiB cache and skipped the empty build command; publishing succeeded. Physical Android/browser interaction remains untested. |
+| AI providers/chat | PARTIAL | Provider registry and mocked tests exist; no live provider request was made and no third-party free quota is assumed. |
+| Research/news | PARTIAL | Search/retry/date validation code and mocked tests exist; no live multi-country publisher/date/original-URL verification was performed today. |
+| Webpage reader | PARTIAL | Direct extraction and snippet fallback remain separate in source/tests; no live deployed direct-page extraction was performed today. |
+| GitHub reader | PARTIAL | Source/tests exist; no deployed repository-read smoke test was performed. |
+| Cloud Python sandbox | NOT TESTED | No remote execution. Zero-cost eligibility of any execution provider is not independently established. |
+| Chat export/import | PARTIAL | Backup import/export code and tests exist; no real browser/mobile file-picker or second-device restore was performed. |
+| Security/CORS/rate limits | PARTIAL | Source includes private workspace-ID header, CORS allowlist, request limits and security headers; automated tests cover some behavior. No comprehensive security/load assessment was performed. |
+| Performance/error handling | PARTIAL | Latest static build completed quickly after downloading a 389 MiB cache; empty build command skipped. No production latency/load measurement was performed. |
+
+## Evidence checked on 2026-12-23
+
+- GitHub main latest commit is `0178eb2ef63945ef8ca16e6454b1b928f36a64e2`, “Fix case-insensitive cloud sync status assertion”.
+- Workflow [#385](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/51090093208) failed in frontend behavior tests: 21/22 passed. Exact cause was a case-sensitive test regex expecting capitalized “Cloud sync…” while the current chat-history response contains lowercase “cloud sync…”. No application behavior failure was indicated by that assertion.
+- Updated `tests/frontend_cloud_profile.test.cjs` to use a case-insensitive assertion for the chat-history wording. Commit [`0178eb2`](https://github.com/rounakraj7573-lgtm/Aarohi/commit/0178eb2ef63945ef8ca16e6454b1b928f36a64e2).
+- Workflow [#386](https://github.com/rounakraj7573-lgtm/Aarohi/actions/runs/51234597556) completed successfully; all eight substantive job steps passed, including frontend behavior tests and backend tests.
+- Backend Render deployment [`dep-dcljlsgu01pc73e1tk50`](https://dashboard.render.com/web/srv-dbj1f23bc2fs73bj179g) for `0178eb2` is live; deploy-ended event reports success. Frontend deployment [`dep-dcljlsgu01pc73e1tkeg`](https://dashboard.render.com/static/srv-dbk5bm0u01pc7393jgtg) for `0178eb2` is live and static publish completed.
+- Actual backend service configuration remains Free with auto-deploy on, but `healthCheckPath` is empty despite `render.yaml` specifying `/api/health`. Render's available connected controls expose no update-existing-service action; no service recreation was attempted.
+- Actual frontend service is a static site with empty build command and publish path `static`. Latest build logs show a 389 MiB cache download, “Empty build command; skipping build”, then successful static publish. No Python package installation appeared in this build.
+- Direct HTTP attempts to `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com/` failed DNS resolution in the web and container audit environments. Render request-log query for `/api/health` returned no records in the inspected window.
+- Source inspection: `app.py` requires a private workspace identity header for protected routes; configured Turso is primary and PostgreSQL is legacy fallback; workspace in-memory storage is used only if no cloud DB is configured. Cloud profile writes perform a subsequent read-back comparison. `static/app.js` describes memory/history as local-first with background cloud verification and keeps a sync error on failure.
+- No secrets/environment values were read or changed. No live AI-provider calls, remote Python execution, paid services, plan changes, or billing changes were initiated. No provider/Turso free quota is assumed.
+
+## Updated priorities (2026-12-23)
+
+1. Obtain a reachable public `GET /api/health` response and verify actual `workspace_connection` / `storage_status`.
+2. Run authenticated production profile save/read-back and workspace create/read/download/delete only with an approved test workspace; verify backup restore on a second browser/device.
+3. Resolve the empty Render health-check setting only through a supported safe update; do not recreate production services merely to change one setting.
+4. Validate live news publisher dates/original URLs and direct webpage extraction separately from search snippets.
+5. Keep live provider and Python sandbox calls gated until the exact usage is independently confirmed to cost ₹0.
+
+---
+
 # Current status snapshot — 2026-12-16
 
 This snapshot supersedes earlier rows where newer evidence is recorded below.
