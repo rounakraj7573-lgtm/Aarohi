@@ -865,7 +865,7 @@ def fetch_public_website(raw_url: str):
         body = response["body"]
         if len(body) > 1_000_000:
             raise ValueError("The webpage is too large to inspect safely.")
-        charset_match = re.search(r"charset\\s*=\\s*[\\\"']?([A-Za-z0-9._-]+)", content_type)
+        charset_match = re.search(r"charset\s*=\s*[\"']?([A-Za-z0-9._-]+)", content_type)
         encoding = charset_match.group(1) if charset_match else "utf-8"
         final_url = current_url
         break
