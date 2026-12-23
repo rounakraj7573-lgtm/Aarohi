@@ -99,8 +99,8 @@ def test_frontend_assets_and_mobile_menu_are_served():
     assert "Cloud AI · local files" in page.text
     assert "exportAarohiBackup" in script.text
     assert "importAarohiBackup" in script.text
-    assert 'healthData.workspace_storage === "turso_configured"' in script.text
-    assert 'healthData.turso_connection === "connected"' in script.text
+    assert "isDurableCloudStorageAvailable(healthData)" in script.text
+    assert '"postgresql_configured"' in script.text
     assert 'healthData.workspace_connection === "connected"' in script.text
     assert "@media(max-width:760px)" in styles.text
 
@@ -121,8 +121,7 @@ def test_cors_preflight_allows_configured_frontend_origin():
     assert "x-aarohi-workspace-id" in response.headers["access-control-allow-headers"].lower()
 
 
-def test_provider_route_requires_access_code(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
+def test_provider_route_requires_private_workspace_identity(monkeypatch):
     denied = client.get("/api/providers")
     allowed = client.get("/api/providers", headers=access_headers())
 
@@ -132,7 +131,6 @@ def test_provider_route_requires_access_code(monkeypatch):
 
 
 def test_chat_endpoint_uses_selected_provider_and_aarohi_identity(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("ALLOWED_PROVIDERS", "gemini")
     monkeypatch.setenv("GEMINI_API_KEY", "unit-test-key-not-a-real-secret")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-flash")
@@ -163,7 +161,6 @@ def test_chat_endpoint_uses_selected_provider_and_aarohi_identity(monkeypatch):
 
 
 def test_workspace_file_crud_and_namespace_isolation(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     headers = access_headers()
     saved = client.put(
         "/api/workspace/files",
@@ -188,7 +185,6 @@ def test_workspace_file_crud_and_namespace_isolation(monkeypatch):
 
 
 def test_workspace_rejects_path_traversal_and_oversized_utf8_file(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     headers = access_headers()
     traversal = client.put(
         "/api/workspace/files",
@@ -220,7 +216,6 @@ def test_workspace_api_labels_memory_fallback_as_temporary(monkeypatch):
 
 
 def test_python_runner_uses_labeled_restricted_zero_cost_fallback(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
     response = client.post(
         "/api/code/run",
@@ -235,7 +230,6 @@ def test_python_runner_uses_labeled_restricted_zero_cost_fallback(monkeypatch):
 
 
 def test_restricted_python_fallback_rejects_imports(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.delenv("TENSORLAKE_API_KEY", raising=False)
     response = client.post(
         "/api/code/run",
@@ -413,7 +407,6 @@ def test_frontend_chat_backup_keeps_local_fallback_and_supports_cloud_sync():
 
 
 def test_chat_falls_back_to_next_configured_free_provider(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("ALLOWED_PROVIDERS", "gemini,groq")
     monkeypatch.setenv("GEMINI_API_KEY", "unit-test-gemini-key")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-test-model")
@@ -448,7 +441,6 @@ def test_chat_falls_back_to_next_configured_free_provider(monkeypatch):
 
 
 def test_agent_falls_back_to_next_configured_free_provider(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("ALLOWED_PROVIDERS", "gemini,groq")
     monkeypatch.setenv("GEMINI_API_KEY", "unit-test-gemini-key")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-test-model")
@@ -499,7 +491,6 @@ def test_mobile_viewport_supports_safe_areas_and_reduced_motion():
 
 
 def test_workspace_routes_use_durable_database_when_configured(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
     stored = {}
 
@@ -775,7 +766,6 @@ def test_health_reports_remote_runner_only_after_zero_cost_confirmation(monkeypa
 
 
 def test_cloud_profile_empty_memory_is_authoritative(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
     monkeypatch.setattr(
         aarohi,
@@ -797,7 +787,6 @@ def test_frontend_uses_cloud_profile_as_memory_authority():
 
 
 def test_cloud_profile_routes_round_trip_memory_and_chat_history(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("DATABASE_URL", "postgresql://test.invalid/aarohi")
     stored = {}
 
@@ -836,7 +825,6 @@ def test_cloud_profile_routes_round_trip_memory_and_chat_history(monkeypatch):
 
 
 def test_cloud_profile_requires_access_and_database(monkeypatch):
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     denied = client.get("/api/profile")
     unavailable = client.get("/api/profile", headers=access_headers())
@@ -1263,7 +1251,6 @@ def test_turso_is_primary_for_persistent_memory_and_workspace(monkeypatch):
 
     from types import SimpleNamespace
 
-    monkeypatch.setenv("AAROHI_ACCESS_CODE", "test-access-code")
     monkeypatch.setenv("TURSO_DATABASE_URL", "libsql://aarohi-test.turso.io")
     monkeypatch.setenv("TURSO_AUTH_TOKEN", "unit-test-token-not-a-real-secret")
     monkeypatch.delenv("NEON_DATABASE_URL", raising=False)
