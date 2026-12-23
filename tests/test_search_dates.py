@@ -1,6 +1,6 @@
 from datetime import datetime, timezone, timedelta
 
-from app import _parse_search_date, _is_recent_article, _search_terms
+from app import _parse_search_date, _is_recent_article, _search_terms, _resolve_search_redirect_url
 
 
 def test_parse_gdelt_timestamp():
