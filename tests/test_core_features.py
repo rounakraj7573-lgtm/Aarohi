@@ -832,56 +832,109 @@ def test_cloud_profile_requires_access_and_database(monkeypatch):
     assert unavailable.status_code == 503
 
 
-def test_website_reader_revalidates_redirect_targets(monkeypatch):
+def test_website_reader_revalidates_and_pins_redirect_targets(monkeypatch):
     requested = []
 
-    class FakeResponse:
-        status_code = 302
-        headers = {"location": "http://127.0.0.1/private"}
-        def __enter__(self): return self
-        def __exit__(self, *args): return False
-
-    class FakeClient:
-        def __init__(self, **kwargs): pass
-        def __enter__(self): return self
-        def __exit__(self, *args): return False
-        def stream(self, method, url):
-            requested.append(url)
-            return FakeResponse()
-
-    def validate(url):
+    def fake_request(url, headers, timeout=10.0):
+        requested.append(url)
         if "127.0.0.1" in url:
             raise ValueError("Only publicly reachable websites are allowed.")
-        return aarohi.urlparse(url)
+        return {
+            "status": 302,
+            "headers": {"location": "http://127.0.0.1/private"},
+            "body": b"",
+            "url": url,
+        }
 
-    monkeypatch.setattr(aarohi.httpx, "Client", FakeClient)
-    monkeypatch.setattr(aarohi, "_validate_public_http_url", validate)
-
+    monkeypatch.setattr(aarohi, "_pinned_http_request", fake_request)
     with pytest.raises(ValueError, match="publicly reachable"):
         aarohi.fetch_public_website("https://example.com/article")
-    assert requested == ["https://example.com/article"]
+    assert requested == ["https://example.com/article", "http://127.0.0.1/private"]
+
+
+def test_pinned_http_request_uses_the_prevalidated_numeric_ip(monkeypatch):
+    calls = []
+
+    class FakeResponse:
+        status = 200
+        headers = {"content-type": "text/html"}
+        def read(self, limit):
+            return b"ok"
+
+    class FakeConnection:
+        def __init__(self, host, port, pinned_ip, timeout):
+            calls.append(("init", host, port, pinned_ip, timeout))
+        def request(self, method, target, headers):
+            calls.append(("request", method, target, headers.get("Host")))
+        def getresponse(self):
+            return FakeResponse()
+        def close(self):
+            calls.append(("close",))
+
+    monkeypatch.setattr(
+        aarohi,
+        "_public_http_addresses",
+        lambda url: (aarohi.urlparse(url), ["93.184.216.34"]),
+    )
+    monkeypatch.setattr(aarohi, "_PinnedHTTPSConnection", FakeConnection)
+    response = aarohi._pinned_http_request(
+        "https://example.com/article?q=1", {"User-Agent": "test"}
+    )
+    assert response["status"] == 200
+    assert calls[0][1:4] == ("example.com", 443, "93.184.216.34")
+    assert calls[1][1:3] == ("GET", "/article?q=1")
 
 
 def test_website_reader_rejects_non_html_and_oversized_content(monkeypatch):
-    class FakeResponse:
-        status_code = 200
-        headers = {"content-type": "application/pdf"}
-        url = "https://example.com/document.pdf"
-        encoding = "utf-8"
-        def __enter__(self): return self
-        def __exit__(self, *args): return False
-        def raise_for_status(self): return None
-
-    class FakeClient:
-        def __init__(self, **kwargs): pass
-        def __enter__(self): return self
-        def __exit__(self, *args): return False
-        def stream(self, method, url): return FakeResponse()
-
-    monkeypatch.setattr(aarohi.httpx, "Client", FakeClient)
-    monkeypatch.setattr(aarohi, "_validate_public_http_url", lambda value: aarohi.urlparse(value))
+    monkeypatch.setattr(
+        aarohi,
+        "_pinned_http_request",
+        lambda *args, **kwargs: {
+            "status": 200,
+            "headers": {"content-type": "application/pdf"},
+            "body": b"%PDF",
+            "url": "https://example.com/document.pdf",
+        },
+    )
     with pytest.raises(ValueError, match="HTML or XHTML"):
         aarohi.fetch_public_website("https://example.com/document.pdf")
+
+    monkeypatch.setattr(
+        aarohi,
+        "_pinned_http_request",
+        lambda *args, **kwargs: {
+            "status": 200,
+            "headers": {"content-type": "text/html", "content-length": "1000001"},
+            "body": b"x" * 10,
+            "url": "https://example.com/large",
+        },
+    )
+    with pytest.raises(ValueError, match="too large"):
+        aarohi.fetch_public_website("https://example.com/large")
+
+
+def test_website_reader_accepts_xhtml_content_type(monkeypatch):
+    body = (
+        b"<html xmlns='http://www.w3.org/1999/xhtml'><head>"
+        b"<title>XHTML article</title></head><body><main>"
+        b"<h1>Important XHTML content</h1>"
+        b"<p>This page contains enough readable content for the reader.</p>"
+        b"</main></body></html>"
+    )
+    monkeypatch.setattr(
+        aarohi,
+        "_pinned_http_request",
+        lambda *args, **kwargs: {
+            "status": 200,
+            "headers": {"content-type": "application/xhtml+xml; charset=utf-8"},
+            "body": body,
+            "url": "https://example.com/article",
+        },
+    )
+    page = aarohi.fetch_public_website("https://example.com/article")
+    assert page["title"] == "XHTML article"
+    assert "Important XHTML content" in page["content"]
+
 
 
 def test_wikipedia_reader_rejects_lookalike_and_credential_urls():
