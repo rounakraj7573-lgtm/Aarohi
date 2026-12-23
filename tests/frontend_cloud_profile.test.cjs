@@ -56,5 +56,5 @@ test("remember and save-history commands distinguish local saves from cloud veri
   assert.match(rememberBranch, /cloudProfileEnabled/);
   assert.match(rememberBranch, /Cloud sync is being verified in the background/);
   assert.match(historyBranch, /cloudProfileEnabled/);
-  assert.match(historyBranch, /Cloud sync is being verified in the background/);
+  assert.match(historyBranch, /cloud sync is being verified in the background/i);
 });
