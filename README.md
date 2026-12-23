@@ -20,8 +20,8 @@ Aarohi is a cloud-first AI assistant. The Android phone/browser runs the interfa
 Set secrets only in the backend hosting dashboard. Never paste them into chat, frontend JavaScript, GitHub, screenshots, or logs.
 
 Required for the private beta:
-- `AAROHI_ACCESS_CODE` — private shared access code.
 - `CORS_ORIGINS` — exact frontend origin, e.g. `https://aarohi-home.onrender.com`.
+- Private API routes use the browser-generated `X-Aarohi-Workspace-ID` workspace identity. Treat it as a bearer credential and keep it private; include it only in a protected backup. The current application does not require the legacy `AAROHI_ACCESS_CODE` setting.
 - `ALLOWED_PROVIDERS` — explicit provider allowlist.
 - For each enabled provider, its API key and exact model ID (for example `GEMINI_API_KEY` + `GEMINI_MODEL`).
 - `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` — optional; primary cloud storage for saved memory, chat history and workspace files.
@@ -38,7 +38,7 @@ Optional limits:
 
 ## Security controls
 
-- Shared access-code check on private API routes, using constant-time comparison.
+- Private API routes validate the browser-generated `X-Aarohi-Workspace-ID` workspace identity. Anyone who obtains that identity may access the associated workspace, so backups containing it must be protected.
 - Per-client and global in-memory request limits.
 - Conversation, prompt, workspace-file and output size limits.
 - Exact-origin CORS; only required HTTP methods and headers are allowed.
