@@ -85,6 +85,12 @@ function validateLocalFilename(name) {
   }
   return clean;
 }
+function isDurableCloudStorageAvailable(healthData) {
+  return Boolean(healthData) &&
+    ["turso_configured", "postgresql_configured"].includes(healthData.workspace_storage) &&
+    healthData.workspace_connection === "connected";
+}
+
 async function runWorkspaceCommand(command) {
   // Prefer the configured durable cloud database (Turso primary; PostgreSQL legacy fallback).
   // If no database is configured, retain the existing browser-local mode.
@@ -94,9 +100,7 @@ async function runWorkspaceCommand(command) {
       const health = await fetch(API_BASE + "/api/health");
       if (health.ok) {
         const healthData = await health.json();
-        cloudEnabled = healthData.workspace_storage === "turso_configured" &&
-          healthData.turso_connection === "connected" &&
-          healthData.workspace_connection === "connected";
+        cloudEnabled = isDurableCloudStorageAvailable(healthData);
       }
     } catch {}
   }
