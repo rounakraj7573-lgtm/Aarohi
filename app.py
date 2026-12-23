@@ -5,6 +5,8 @@ import hmac
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import socket
+import ssl
+import http.client
 import ipaddress
 import re
 from datetime import datetime, timezone, timedelta
@@ -715,56 +717,114 @@ class _PageTextParser(HTMLParser):
                 self.semantic_parts.append(value)
 
 
-def _validate_public_http_url(raw_url: str):
+def _public_http_addresses(raw_url: str):
+    """Resolve a public URL once and return only globally routable IPs for pinning."""
     parsed = urlparse(raw_url)
     if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("Only public http(s) website URLs are allowed.")
     host = parsed.hostname
     if host.lower() == "localhost" or host.endswith(".local"):
         raise ValueError("Local and private websites are not allowed.")
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
     try:
-        addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)}
+        answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        addresses = list(dict.fromkeys(item[4][0] for item in answers))
     except Exception:
         raise ValueError("The website domain could not be resolved.")
-    if not addresses or any(not ipaddress.ip_address(addr).is_global for addr in addresses):
+    if not addresses or any(not ipaddress.ip_address(addr.split("%", 1)[0]).is_global for addr in addresses):
         raise ValueError("Only publicly reachable websites are allowed.")
+    return parsed, addresses
+
+
+def _validate_public_http_url(raw_url: str):
+    parsed, _addresses = _public_http_addresses(raw_url)
     return parsed
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """Connect to a prevalidated numeric IP while retaining the original Host header."""
+    def __init__(self, host, port, pinned_ip, timeout):
+        super().__init__(host, port=port, timeout=timeout)
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        self.sock = socket.create_connection((self._pinned_ip, self.port), timeout=self.timeout)
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """Pin TCP to a validated IP while preserving TLS SNI and certificate checks."""
+    def __init__(self, host, port, pinned_ip, timeout):
+        super().__init__(host, port=port, timeout=timeout, context=ssl.create_default_context())
+        self._pinned_ip = pinned_ip
+
+    def connect(self):
+        raw_socket = socket.create_connection((self._pinned_ip, self.port), timeout=self.timeout)
+        try:
+            self.sock = self._context.wrap_socket(raw_socket, server_hostname=self.host)
+        except Exception:
+            raw_socket.close()
+            raise
+
+
+def _pinned_http_request(raw_url: str, headers: dict, timeout: float = 10.0):
+    """Fetch one HTTP response using the exact public IPs validated for this request.
+
+    No environment proxy is used. DNS is resolved once, every answer must be
+    globally routable, and the TCP socket connects to a numeric validated IP.
+    TLS still verifies the original hostname and uses it for SNI.
+    """
+    parsed, addresses = _public_http_addresses(raw_url)
+    host = parsed.hostname
+    port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    request_target = parsed.path or "/"
+    if parsed.query:
+        request_target += "?" + parsed.query
+    connection_type = _PinnedHTTPSConnection if parsed.scheme == "https" else _PinnedHTTPConnection
+    last_error = None
+    for address in addresses:
+        connection = connection_type(host, port, address, timeout)
+        try:
+            request_headers = dict(headers)
+            request_headers["Connection"] = "close"
+            connection.request("GET", request_target, headers=request_headers)
+            response = connection.getresponse()
+            body = response.read(1_000_001)
+            return {
+                "status": response.status,
+                "headers": response.headers,
+                "body": body,
+                "url": raw_url,
+            }
+        except Exception as exc:
+            last_error = exc
+        finally:
+            connection.close()
+    raise ValueError("The public website could not be reached safely.") from last_error
 
 
 _SEARCH_REDIRECT_HOSTS = {"news.google.com", "www.bing.com", "bing.com"}
 
 
 def _resolve_search_redirect_url(raw_url: str):
-    """Resolve public Google News/Bing article redirects to the publisher URL.
-
-    Search RSS feeds often wrap article links in provider URLs. Those wrappers
-    are intentionally rejected by _valid_search_item, so unwrap them safely
-    before validation. Validate every hop to preserve the SSRF protections used
-    by the live webpage reader.
-    """
+    """Resolve public Google News/Bing article redirects with pinned DNS."""
     current_url = str(raw_url or "").strip()
     try:
         initial = urlparse(current_url)
         if (initial.hostname or "").lower() not in _SEARCH_REDIRECT_HOSTS:
             return current_url
         headers = {"User-Agent": "Mozilla/5.0 (compatible; AarohiResearch/1.0)"}
-        # Redirects are bounded tightly: a slow Google/Bing wrapper must not
-        # consume the entire agent request deadline for each country feed.
-        with httpx.Client(timeout=httpx.Timeout(1.8), follow_redirects=False, headers=headers) as client:
-            for hop in range(3):
-                _validate_public_http_url(current_url)
-                with client.stream("GET", current_url) as response:
-                    if response.status_code in (301, 302, 303, 307, 308):
-                        location = response.headers.get("location")
-                        if not location or hop == 2:
-                            return None
-                        current_url = urljoin(current_url, location)
-                        continue
-                    final_url = str(getattr(response, "url", current_url))
-                    final = _validate_public_http_url(final_url)
-                    if (final.hostname or "").lower() in _SEARCH_REDIRECT_HOSTS:
-                        return None
-                    return final_url
+        for hop in range(3):
+            response = _pinned_http_request(current_url, headers, timeout=1.8)
+            if response["status"] in (301, 302, 303, 307, 308):
+                location = response["headers"].get("location")
+                if not location or hop == 2:
+                    return None
+                current_url = urljoin(current_url, location)
+                continue
+            final = _validate_public_http_url(current_url)
+            if (final.hostname or "").lower() in _SEARCH_REDIRECT_HOSTS:
+                return None
+            return current_url
     except Exception:
         return None
     return None
@@ -776,53 +836,45 @@ def fetch_public_website(raw_url: str):
         "User-Agent": "AarohiAI/1.0 (+public webpage reader; contact: support@example.invalid)",
         "Accept": "text/html,application/xhtml+xml;q=0.9",
         "Accept-Language": "en-US,en;q=0.8",
+        "Accept-Encoding": "identity",
     }
-    chunks, encoding, final_url = [], "utf-8", current_url
-    with httpx.Client(
-        timeout=httpx.Timeout(10.0, connect=5.0),
-        follow_redirects=False,
-        headers=headers,
-    ) as client:
-        for hop in range(6):
-            # Resolve and validate every destination, not just the first URL.
-            _validate_public_http_url(current_url)
-            with client.stream("GET", current_url) as response:
-                if response.status_code in (301, 302, 303, 307, 308):
-                    location = response.headers.get("location")
-                    if not location or hop == 5:
-                        raise ValueError("The website redirected too many times.")
-                    current_url = urljoin(current_url, location)
-                    continue
-                response.raise_for_status()
-                content_type = response.headers.get("content-type", "").lower()
-                if not any(mime in content_type for mime in ("text/html", "application/xhtml+xml")):
-                    raise ValueError("This URL does not return an HTML or XHTML webpage.")
-                declared_length = response.headers.get("content-length")
-                if declared_length:
-                    try:
-                        if int(declared_length) > 1_000_000:
-                            raise ValueError("The webpage is too large to inspect safely.")
-                    except ValueError as exc:
-                        if "too large" in str(exc):
-                            raise
-                total = 0
-                for chunk in response.iter_bytes():
-                    total += len(chunk)
-                    if total > 1_000_000:
-                        raise ValueError("The webpage is too large to inspect safely.")
-                    chunks.append(chunk)
-                encoding = response.encoding or "utf-8"
-                final_url = str(getattr(response, "url", current_url))
-                # Validate the effective URL too, protecting against unexpected
-                # transport behavior or future client redirect configuration.
-                _validate_public_http_url(final_url)
-                break
-        else:
-            raise ValueError("The website could not be opened after redirects.")
+    body = b""
+    final_url = current_url
+    for hop in range(6):
+        response = _pinned_http_request(current_url, headers, timeout=10.0)
+        if response["status"] in (301, 302, 303, 307, 308):
+            location = response["headers"].get("location")
+            if not location or hop == 5:
+                raise ValueError("The website redirected too many times.")
+            current_url = urljoin(current_url, location)
+            continue
+        if response["status"] < 200 or response["status"] >= 300:
+            raise ValueError("The website returned HTTP status " + str(response["status"]) + ".")
+        response_headers = response["headers"]
+        content_type = response_headers.get("content-type", "").lower()
+        if not any(mime in content_type for mime in ("text/html", "application/xhtml+xml")):
+            raise ValueError("This URL does not return an HTML or XHTML webpage.")
+        declared_length = response_headers.get("content-length")
+        if declared_length:
+            try:
+                if int(declared_length) > 1_000_000:
+                    raise ValueError("The webpage is too large to inspect safely.")
+            except ValueError as exc:
+                if "too large" in str(exc):
+                    raise
+        body = response["body"]
+        if len(body) > 1_000_000:
+            raise ValueError("The webpage is too large to inspect safely.")
+        charset_match = re.search(r"charset\\s*=\\s*[\\\"']?([A-Za-z0-9._-]+)", content_type)
+        encoding = charset_match.group(1) if charset_match else "utf-8"
+        final_url = current_url
+        break
+    else:
+        raise ValueError("The website could not be opened after redirects.")
 
     parser = _PageTextParser()
     try:
-        parser.feed(b"".join(chunks).decode(encoding, errors="replace"))
+        parser.feed(body.decode(encoding, errors="replace"))
         parser.close()
     except Exception as exc:
         raise ValueError("The webpage HTML could not be parsed.") from exc
@@ -837,6 +889,7 @@ def fetch_public_website(raw_url: str):
         "characters_read": len(content),
         "reader": "HTML",
     }
+
 
 def fetch_wikipedia_article(raw_url: str):
     parsed = urlparse(raw_url if "://" in raw_url else "https://" + raw_url)
