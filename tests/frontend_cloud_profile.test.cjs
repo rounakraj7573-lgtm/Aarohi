@@ -16,6 +16,40 @@ vm.runInNewContext(
   { filename: "static/app.js#cloudProfileMatchesSnapshot" }
 );
 
+const storageStart = source.indexOf("function isDurableCloudStorageAvailable(");
+const storageEnd = source.indexOf("\nasync function runWorkspaceCommand", storageStart);
+assert.ok(storageStart >= 0 && storageEnd > storageStart, "durable cloud storage eligibility helper must exist");
+const storageSandbox = {};
+vm.runInNewContext(
+  source.slice(storageStart, storageEnd) + "\nglobalThis.__isDurableCloudStorageAvailable = isDurableCloudStorageAvailable;",
+  storageSandbox,
+  { filename: "static/app.js#isDurableCloudStorageAvailable" }
+);
+
+test("durable cloud storage accepts connected Turso and PostgreSQL backends", () => {
+  assert.equal(storageSandbox.__isDurableCloudStorageAvailable({
+    workspace_storage: "turso_configured",
+    turso_connection: "connected",
+    workspace_connection: "connected"
+  }), true);
+  assert.equal(storageSandbox.__isDurableCloudStorageAvailable({
+    workspace_storage: "postgresql_configured",
+    turso_connection: "not_configured",
+    workspace_connection: "connected"
+  }), true);
+});
+
+test("durable cloud storage rejects temporary or disconnected backends", () => {
+  assert.equal(storageSandbox.__isDurableCloudStorageAvailable({
+    workspace_storage: "temporary_memory",
+    workspace_connection: "not_configured"
+  }), false);
+  assert.equal(storageSandbox.__isDurableCloudStorageAvailable({
+    workspace_storage: "turso_configured",
+    workspace_connection: "unavailable"
+  }), false);
+  assert.equal(storageSandbox.__isDurableCloudStorageAvailable(null), false);
+});
 test("cloud profile read-back accepts an exact durable round trip", () => {
   const snapshot = {
     memory: "Remember this",
