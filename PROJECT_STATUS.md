@@ -1,3 +1,80 @@
+# Independent end-to-end audit — 2026-12-23 (latest evidence)
+
+This section supersedes older status rows where evidence below is newer. Audit was performed against GitHub `main`, Render service configuration/deployments/logs, source, CI logs, and safe available smoke checks. No private workspace credentials/data were accessed. No secret values were read or changed, and no billing, paid APIs, or paid dependencies were enabled.
+
+## Status counts
+
+| Status | Count |
+|---|---:|
+| VERIFIED | 3 |
+| PARTIAL | 13 |
+| FAIL | 0 |
+| NOT TESTED | 2 |
+| **Total** | **18** |
+
+A status of VERIFIED means the specific item below has direct evidence. It does not imply that the entire Aarohi product is complete.
+
+## Feature-by-feature status
+
+| Area | Status | Evidence / limitation |
+|---|---|---|
+| GitHub CI | VERIFIED | Latest push workflow #390 for `51fbf198a72d8c298655bea9222bac8f24af65c9` passed. 24 frontend tests and 146 backend tests passed; 170 total, 0 failed. Backend compile and frontend JS syntax checks passed. |
+| Backend deployment | VERIFIED | Render deploy `dep-dclkcare8u6c738pv35g` for `51fbf19` is live. Logs show application startup complete, Uvicorn listening on port 10000, internal HEAD / 200 and GET / 200. |
+| Frontend deployment | VERIFIED | Render static deploy `dep-dclkcasloo2c73ceob80` for `51fbf19` is live; Render reports static site publish complete. |
+| Homepage and mobile UI | PARTIAL | Static files are included in the live frontend deploy; backend internal root GET returns 200. Public browser access and physical Android interaction could not be verified from this audit runtime because DNS resolution failed. Responsive CSS and frontend behaviour are covered by automated tests, not a physical device run. |
+| Backend API / health | PARTIAL | `/api/health` has unit coverage and distinguishes process liveness from storage status. Public GET was not reachable from the audit runtime. Actual Render `healthCheckPath` is still blank although `render.yaml` specifies `/api/health`; no service recreation or unsupported configuration mutation was attempted. |
+| AI provider configuration and chat | PARTIAL | Render lists Gemini and Groq key/model variable names; provider registry and mocked chat tests exist. No live provider request was made, so key validity, provider availability, and any free quota are unverified. |
+| Memory and chat-history cloud sync | PARTIAL | Frontend PUTs then GETs profile data and compares the saved snapshot; backend reads back after writes. Tests cover mocked/SQLite-compatible persistence. No authenticated production profile round-trip or second-device restore was performed. |
+| Workspace create/list/read/update/delete/download | PARTIAL | Backend routes implement CRUD; cloud writes/deletes perform read-after-write verification; frontend download creates a browser Blob. SQLite compatibility-double and local-browser tests pass. No authenticated production CRUD/download cycle was run. |
+| Workspace persistence | PARTIAL | Turso is selected as primary when configured; PostgreSQL is the legacy path when Turso is not configured; in-memory fallback is temporary. Render variable names show Turso and PostgreSQL configuration, but there is no authenticated production read/write proof in this audit. |
+| Cross-workspace isolation | PARTIAL | Unit tests cover separate workspace IDs using SQLite compatibility storage and in-memory TestClient routes. No production multi-namespace test was run. |
+| Backup export/import | PARTIAL | Browser harness tests cover export/import, HTML escaping, validation, rollback on local storage failure, workspace identity preservation, and cloud migration guards. Actual device file-picker/download and live cloud restore were not tested. |
+| Cross-device restore | NOT TESTED | Backup contains the private workspace identity and import restores it, but no second browser/device was used. |
+| Calculator | PARTIAL | Safe arithmetic/parser tests exist; no separate production browser smoke test was possible. |
+| Web search / world news | PARTIAL | Country-oriented search, retries, publisher/date fields, and strict date validation have mocked tests. No live multi-country results, original article URL, publisher, publication-date or country-diversity verification was performed. |
+| Website reader | PARTIAL | HTML extraction/parser, URL restrictions, DNS failure and redirect-related tests exist. No live direct-page fetch was completed; fallback snippets must not be described as live page content. A DNS time-of-check/time-of-use gap remains: validation resolves a host, then HTTPX performs its own resolution. Safe DNS pinning/transport remediation was not attempted in this audit. |
+| Restricted Python evaluator | PARTIAL | The zero-cost AST evaluator is tested and explicitly restricts imports, loops, functions, filesystem and network operations. This is not general-purpose Python execution. |
+| Remote cloud Python runner | NOT TESTED | Tensorlake execution requires both an API key and explicit `TENSORLAKE_ZERO_COST_CONFIRMED=true`; no remote execution or free-quota assumption was made. |
+| CORS / workspace auth / rate limits | PARTIAL | Source restricts CORS origins and headers, requires a private workspace identity, and applies per-client/global in-process rate limits. Unit tests cover selected cases; no external security/load test was performed. |
+| Security / errors / performance | PARTIAL | Security headers, bounded request/file sizes, protected routes and error handling are present. The website-reader DNS resolution gap remains; no comprehensive penetration, concurrency, latency or load assessment was performed. |
+
+## Confirmed code finding and fix
+
+- **Severity: Medium — frontend/backend durable-storage contract mismatch.**
+- Before the fix, `static/app.js` enabled durable cloud workspace mode only when `workspace_storage === "turso_configured"` and `turso_connection === "connected"`. Backend health and storage APIs also support a connected `postgresql_configured` legacy backend. In that configuration the backend could expose durable PostgreSQL storage while the frontend incorrectly stayed in local-only mode.
+- Fixed in `13a7cabb3143678f7482cd342a9100efe3daf08a`: added `isDurableCloudStorageAvailable()`, which accepts connected Turso or PostgreSQL based on the backend's canonical `workspace_connection` field.
+- Regression coverage added in `51fbf198a72d8c298655bea9222bac8f24af65c9`: connected Turso and connected PostgreSQL are accepted; temporary/disconnected storage is rejected. Test fixtures in `0f67ef40832f83028b5b066e2a740541c0f3c459` no longer set the obsolete `AAROHI_ACCESS_CODE` variable and the provider-route test is named for private workspace identity.
+- Latest CI #390 passed and both Render services are live on revision `51fbf19`. The PostgreSQL compatibility path was validated at the frontend helper/test level, not against a live PostgreSQL deployment.
+
+## Other findings / blockers
+
+- **Medium — website-reader SSRF hardening gap:** `_validate_public_http_url()` checks DNS results before the HTTPX request, but HTTPX resolves the hostname independently. This leaves a DNS rebinding/TOCTOU gap despite redirect revalidation. No exploit was attempted; safe transport-level IP pinning and dedicated regression tests remain required.
+- **Medium — health-check configuration drift:** Render's actual backend `healthCheckPath` is empty while repository `render.yaml` says `/api/health`. Current connected Render controls did not expose a safe update-existing-service action; no production service recreation was attempted.
+- **Low — stale environment-variable name:** Render still lists `AAROHI_ACCESS_CODE`, but current `app.py` authorization uses `X-Aarohi-Workspace-ID` and does not read that variable. It was not changed because this audit does not alter secrets/configuration values.
+- **Runtime smoke blocker:** direct requests to both public URLs failed DNS resolution from the available audit runtime. Render deployment logs do confirm internal startup and root GET success, but not public API reachability or cloud database connectivity.
+- **Test limitation:** the SQLite Turso compatibility double verifies SQL adapter behaviour, not a live Turso account. Source-text assertions and browser harness tests do not prove real production sync, downloads, file pickers, news quality, or cross-device restore.
+
+## CI, commits and Render evidence
+
+- Application fix: `13a7cabb3143678f7482cd342a9100efe3daf08a`.
+- Backend test fixture/contract update: `0f67ef40832f83028b5b066e2a740541c0f3c459`.
+- Latest frontend regression tests and tested revision: `51fbf198a72d8c298655bea9222bac8f24af65c9`.
+- GitHub Actions workflow #390: success; 24 frontend tests + 146 backend tests = 170 passed, 0 failed.
+- Render backend: `dep-dclkcare8u6c738pv35g`, live on `51fbf19`.
+- Render frontend: `dep-dclkcasloo2c73ceob80`, live on `51fbf19`.
+- Render backend remains on the Free plan with auto-deploy enabled. Frontend is a static site with an empty build command and publish path `static`.
+- No secrets, billing, paid services, or private user workspace data were accessed or modified.
+
+## Next priorities
+
+1. Obtain a successful public `GET /api/health` and verify actual `workspace_connection` / `storage_status`.
+2. Perform authenticated production profile and workspace CRUD/read-back tests only with an explicitly approved test workspace; then test backup restore on a second device.
+3. Close the website-reader DNS rebinding gap with pinned/validated transport and regression tests.
+4. Validate live news URLs, publisher names, publication dates and country diversity separately from snippets.
+5. Keep remote Python disabled until its exact usage is independently confirmed to cost ₹0.
+
+---
+
 # Current status snapshot — 2026-12-23
 
 This snapshot supersedes earlier status rows where newer evidence is recorded below.
