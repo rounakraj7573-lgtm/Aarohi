@@ -1314,3 +1314,70 @@ def test_turso_is_primary_for_persistent_memory_and_workspace(monkeypatch):
     assert deleted_file.status_code == 200 and deleted_file.json()["storage"] == "turso"
     assert missing_file.status_code == 404
     anchor.close()
+
+def test_public_url_rejects_mixed_public_and_private_dns_answers(monkeypatch):
+    public = ("93.184.216.34", 0)
+    private = ("127.0.0.1", 0)
+    monkeypatch.setattr(
+        aarohi.socket,
+        "getaddrinfo",
+        lambda *args, **kwargs: [
+            (aarohi.socket.AF_INET, aarohi.socket.SOCK_STREAM, 6, "", public),
+            (aarohi.socket.AF_INET, aarohi.socket.SOCK_STREAM, 6, "", private),
+        ],
+    )
+    with pytest.raises(ValueError, match="publicly reachable"):
+        aarohi._public_http_addresses("https://example.com/")
+
+
+def test_pinned_https_connection_preserves_original_hostname_for_tls_sni(monkeypatch):
+    captured = {}
+
+    class FakeSocket:
+        def close(self):
+            captured["closed"] = True
+
+    class FakeContext:
+        def wrap_socket(self, raw_socket, server_hostname):
+            captured["raw_socket"] = raw_socket
+            captured["server_hostname"] = server_hostname
+            return "verified-tls-socket"
+
+    raw_socket = FakeSocket()
+    monkeypatch.setattr(aarohi.socket, "create_connection", lambda address, timeout: (captured.update(address=address, timeout=timeout) or raw_socket))
+    connection = aarohi._PinnedHTTPSConnection("publisher.example", 443, "93.184.216.34", 4.0)
+    connection._context = FakeContext()
+    connection.connect()
+    assert captured["address"] == ("93.184.216.34", 443)
+    assert captured["server_hostname"] == "publisher.example"
+    assert connection.sock == "verified-tls-socket"
+
+
+def test_pinned_http_request_caps_downloaded_response_body(monkeypatch):
+    class FakeResponse:
+        status = 200
+        headers = {"content-type": "text/html"}
+        def read(self, limit):
+            assert limit == 1_000_001
+            return b"x" * limit
+
+    class FakeConnection:
+        def __init__(self, *args, **kwargs):
+            pass
+        def request(self, *args, **kwargs):
+            pass
+        def getresponse(self):
+            return FakeResponse()
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        aarohi,
+        "_public_http_addresses",
+        lambda url: (aarohi.urlparse(url), ["93.184.216.34"]),
+    )
+    monkeypatch.setattr(aarohi, "_PinnedHTTPSConnection", FakeConnection)
+    response = aarohi._pinned_http_request("https://example.com/", {})
+    assert len(response["body"]) == 1_000_001
+    with pytest.raises(ValueError, match="too large"):
+        aarohi.fetch_public_website("https://example.com/")
