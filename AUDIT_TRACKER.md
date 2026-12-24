@@ -68,3 +68,24 @@ These are automated regression tests; they do not prove that arbitrary external 
 - No destructive production data operation.
 - No paid API, paid dependency, billing upgrade, paid quota, or remote sandbox execution.
 - A CI pass or LIVE deployment is not evidence that every product feature works end-to-end.
+
+
+## Rerun evidence — 2026-12-24 11:18 IST
+
+- Current main HEAD is `e3af1e8cb031541697a8d2ad0556778e670cd3b9` (commit message: documentation/status update). It supersedes the earlier HEAD recorded above. Intervening commits: `8251de4` added the 2026-12-24 audit note; `692544d` updated README authorization documentation. The latest runtime-affecting change remains the website-reader work/tests at `5a25f98`; no application runtime feature code changed in the commits after that.
+- GitHub Actions push run #403, ID `51504007862`, for HEAD `e3af1e8`: SUCCESS. Its job completed all substantive steps successfully: dependency install, backend compile, frontend JavaScript syntax, frontend behaviour tests, and backend tests. The connector exposed one job and step statuses but no test-count summary; no counts are inferred.
+- Render backend latest deploy `dep-dcm9dgr9eibc73aa524g` for `e3af1e8`: LIVE, completed 2026-12-24 03:53:06Z. Latest logs show app startup complete, Uvicorn on `0.0.0.0:10000`, internal `HEAD /` 200 and `GET /` 200. Service remains Free, branch main, auto-deploy on. Live `healthCheckPath` is still empty although `render.yaml` declares `/api/health`.
+- Render frontend latest deploy `dep-dcm9dgp7lnhs73cqhqrg` for `e3af1e8`: LIVE, completed 2026-12-24 03:51:38Z. Static site publish path remains `static`, with empty build command.
+- Fresh public probes this run: browser fetch of backend `/api/health` and frontend root could not be opened by the audit web runtime. Render logs show internal backend root success, not public frontend/browser success. Public HTTP health therefore remains PARTIAL.
+- The previously stored `audits/2026-12-24.md` snapshot incorrectly calls `692544d` the latest main HEAD and lists its deploys as latest. This rerun establishes the corrected current HEAD and deploys above. Treat the feature limitations below as still open; documentation-only commits do not resolve them.
+- Status ledger remains: VERIFIED 3 (CI, backend deployment/startup, frontend deployment); PARTIAL 13 (homepage/mobile, public API/health, AI provider/chat, memory, workspace CRUD/persistence, backup export/import, calculator, world news/search, website reader live fetch, GitHub reader, CORS/auth/rate limits, security, performance/error handling); FAIL 0; NOT TESTED 2 (cross-device restore, remote cloud Python). The earlier tracker groups some of these rows; these counts are feature-level audit areas, not a claim that all subfeatures are verified.
+- Changed-but-not-working / gaps: no new runtime code is evidenced as broken in this commit range. Main known configuration mismatch is Render's blank live `healthCheckPath` versus `render.yaml` `/api/health` (severity: medium; fix appears safe only through a supported Render service-settings update, which is not exposed by the current connected controls). Test suites are predominantly mocks/in-memory for provider, Turso, news and reader integration; this creates false confidence if CI is treated as end-to-end proof. No authenticated production workspace data was accessed to test these paths.
+- No production data changes, secret reads/updates, paid services/APIs/dependencies, billing changes, or remote Python execution. No source bug was patched because this run did not reproduce an application-code defect safely. ₹0 constraint preserved.
+
+## Next priorities
+
+1. Resolve public endpoint reachability and validate `GET /api/health` JSON; keep status PARTIAL until a real public response is captured.
+2. Safely set Render HTTP health-check path to `/api/health` only if a supported service-settings operation becomes available; do not recreate the service.
+3. Use an explicitly authorized disposable test workspace for authenticated Turso profile and file CRUD/read-after-write/download plus namespace-isolation tests.
+4. Run live, provenance-aware news and direct-page reader checks; record live fetch versus snippet fallback distinctly.
+5. Validate real Android file-picker backup/import and second-device restore; keep remote Python disabled absent account-specific confirmed ₹0 allowance.
