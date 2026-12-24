@@ -652,3 +652,16 @@ Status meanings:
 4. Continue live multi-country news validation using original publisher URLs, publisher dates, and country diversity; mocked retry tests do not prove live result quality.
 5. Separately test direct webpage extraction versus clearly labeled snippet fallback, provider chat, Android file workflows, and chat export/import.
 6. Keep remote Python execution disabled until the actual provider allowance is independently confirmed to cost ₹0.
+
+
+## Current audit evidence (2026-12-24)
+
+- Main HEAD: `692544d8c2ab5df03802ee6f15d5b3e09c5ae434`. Latest push workflow #401 completed successfully; dependency installation, backend compile, frontend syntax, frontend behavior tests, and backend tests all passed.
+- Backend Render service `srv-dbj1f23bc2fs73bj179g`: Free Docker web service, branch main, auto-deploy enabled. Latest deploy `dep-dclr2jbncjis73bd1e50` for `692544d` is LIVE; deploy-ended event succeeded. Runtime logs confirm Uvicorn startup on port 10000 on 2026-12-23.
+- Frontend Render service `srv-dbk5bm0u01pc7393jgtg`: static site, publish path `static`, empty build command. Latest deploy `dep-dclr2jbncjis73bd1ei0` for `692544d` is LIVE; deploy-ended event succeeded.
+- Latest source changes since application code: `5a25f98` added reader DNS-pinning/TLS-SNI/response-limit regression tests; `692544d` updates README authorization documentation. No new runtime feature code changed in this audit.
+- Live backend Render `healthCheckPath` remains blank while repository `render.yaml` specifies `/api/health`. Render docs confirm web services otherwise use TCP checks; no supported update-service setting operation was available. No service recreation attempted.
+- Fresh direct public requests to backend `/api/health` and frontend root failed DNS resolution in the audit runtime; fresh request logs for `/api/health` were empty. Public HTTP status and live health JSON are therefore PARTIAL, not VERIFIED.
+- Turso is documented as primary cloud storage when configured; PostgreSQL is legacy fallback. No secrets/values were read. No authenticated production profile/workspace round-trip or cross-device persistence test was run. Cloud memory/workspace remain PARTIAL.
+- Frontend/mobile, provider chat, live news, direct webpage extraction, GitHub reader, chat export/import, security and performance remain PARTIAL pending deployed end-to-end checks. Cloud Python sandbox remains NOT TESTED; Tensorlake's current official pricing lists a $0 Free tier, but the user's connected account tier/allowance was not independently verified, so remote execution remains disabled.
+- No paid upgrades, dependencies, API calls, billing changes, secret changes, production data mutations, or remote sandbox execution. Full evidence: [audits/2026-12-24.md](audits/2026-12-24.md).
