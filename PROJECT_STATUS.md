@@ -1,3 +1,30 @@
+# Current status snapshot — 2026-12-25
+
+This entry supersedes older status rows where the evidence below is newer.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| GitHub main / CI | VERIFIED | Main HEAD `83cc3b1`; push workflow #405 passed. CI log reports 24 frontend tests and 150 backend tests passed. |
+| Backend deployment | VERIFIED | Render deploy `dep-dcmb4tnqkpes73a5t1fg` for `83cc3b1` is live; startup complete, Uvicorn on `0.0.0.0:10000`, internal HEAD / and GET / returned 200. |
+| Frontend deployment | VERIFIED | Render static deploy `dep-dcmb4ti9lscs73ev18hg` for `83cc3b1` is live and static publishing completed. |
+| Public backend / frontend HTTP | PARTIAL | Fresh web and container requests failed DNS resolution; no public HTTP success is claimed. |
+| Render backend health-check setting | PARTIAL | Actual `healthCheckPath` is blank; `render.yaml` declares `/api/health`. No safe update-existing-service action was available. |
+| Website-reader DNS pinning / SSRF mitigation | VERIFIED (code/tests) | Current code pins TCP to validated public IPs, preserves HTTPS hostname/SNI and revalidates redirect destinations; regression tests cover these behaviors. This supersedes older tracker statements claiming the TOCTOU gap remained. |
+| Direct live webpage read | PARTIAL | No live third-party page fetch completed. Snippet fallback is explicitly distinct and is not counted as live-page content. |
+| Turso / PostgreSQL production connection | PARTIAL | Storage code and tests exist, but no public health payload or authenticated production DB round-trip was available. |
+| Cloud memory / workspace / cross-device restore | PARTIAL | Read-after-write and local fallback are covered by tests; no authenticated production round-trip or second-device restore. |
+| AI providers / chat | PARTIAL | Mocked provider/chat tests pass; no live provider request or quota assumption. |
+| Research / worldwide news | PARTIAL | Search/retry/date tests exist; live provenance/country diversity not checked. |
+| Android / mobile | PARTIAL | Responsive tests exist; physical Android browser not tested. |
+| Backup export/import | PARTIAL | Frontend CI backup tests pass; real device picker and cross-device restore not tested. |
+| Calculator | PARTIAL | Unit tests exist; no deployed browser smoke test. |
+| Restricted Python | PARTIAL | Restricted AST evaluator tests exist; not general-purpose Python. |
+| Remote cloud Python | NOT TESTED | No remote execution; linked account's actual $0 allowance not verified. |
+| CORS / auth / rate limits / security | PARTIAL | Source and automated tests cover selected controls; no external penetration/load test. |
+| Performance / error handling | PARTIAL | Deploy and CI pass; Render metrics returned empty series, so no production latency baseline. |
+
+Audit file: `audits/2026-12-25.md`.
+
 # Independent end-to-end audit — 2026-12-23 (latest evidence)
 
 This section supersedes older status rows where evidence below is newer. Audit was performed against GitHub `main`, Render service configuration/deployments/logs, source, CI logs, and safe available smoke checks. No private workspace credentials/data were accessed. No secret values were read or changed, and no billing, paid APIs, or paid dependencies were enabled.
