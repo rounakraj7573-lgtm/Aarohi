@@ -89,3 +89,25 @@ These are automated regression tests; they do not prove that arbitrary external 
 3. Use an explicitly authorized disposable test workspace for authenticated Turso profile and file CRUD/read-after-write/download plus namespace-isolation tests.
 4. Run live, provenance-aware news and direct-page reader checks; record live fetch versus snippet fallback distinctly.
 5. Validate real Android file-picker backup/import and second-device restore; keep remote Python disabled absent account-specific confirmed ₹0 allowance.
+
+
+## Rerun evidence — 2026-12-25 11:10 IST
+
+- Current main HEAD: `ae5ec3672daa67ca5b75729a5631d82c3e348c6a` (commit: "Add independent Aarohi audit for 2026-12-25", 2026-12-25T03:16:43Z). The previous 2026-12-24 tracker snapshot was stale. The 2026-12-25 audit commit itself changes only `PROJECT_STATUS.md` and adds `audits/2026-12-25.md`; no application runtime files changed in this commit. Note: the newly added audit snapshot incorrectly repeats `83cc3b1` as main HEAD and lists the prior deployments; live GitHub checkout, CI checkout and Render deployments prove `ae5ec36` is current.
+- GitHub Actions push run #406, ID `51715676209`, for exact HEAD `ae5ec36`: SUCCESS. Job `test` completed every step successfully: dependencies, backend compile, frontend JS syntax, frontend behavior tests (24 passed, 0 failed, 0 skipped), backend pytest (150 passed in 3.28s). Non-blocking Node.js 20 deprecation warning for actions/checkout@v4 and actions/setup-python@v5.
+- Render backend deploy `dep-dcmu07u1egvs739qe1ag` for `ae5ec36`: LIVE; startup complete at 2026-12-25T03:17:40Z, Uvicorn listening on `0.0.0.0:10000), internal HEAD / and GET / returned 200. Service config confirms Free plan, main branch, auto-deploy enabled. Live service `healthCheckPath` remains blank while `render.yaml` declares `/api/health` (medium-severity configuration mismatch; safe fix only through supported update-existing-service settings; do not recreate service).
+- Render frontend deploy `dep-dcmu07u1egvs739qe1jg` for `ae5ec36`: LIVE at 2026-12-25T03:16:53Z; static site publish completed. Build logs explicitly report empty build command and successful static publish.
+- Render error-level log queries for both services from 2026-12-24T03:00Z through 2026-12-25T04:00Z returned no entries. Backend startup/request logs show internal HEAD / 200 and GET / 200. This does not establish public browser/API reachability.
+- Fresh public probes on 2026-12-25: web open of backend `/api/health` and frontend root failed; independent container urllib requests failed with DNS `Temporary failure in name resolution`. Therefore public health JSON and frontend browser rendering remain PARTIAL, not VERIFIED. No API response is claimed.
+- Render config: backend plan `free`, frontend static site, both branch `main`, auto-deploy enabled. No secret values, env-var values, user workspace contents or private credentials were read. No production data was changed.
+- Feature counts remain VERIFIED 3 (CI, backend deployment/startup, frontend deployment); PARTIAL 13 (homepage/mobile, public API/health, AI providers/chat, memory, workspace CRUD/persistence, backup export/import, calculator, world news/search, live website reader, GitHub reader, CORS/auth/rate limits, security, performance/error handling); FAIL 0; NOT TESTED 2 (cross-device restore, remote cloud Python). Code-level website-reader DNS pinning/TLS SNI/redirect revalidation/response limits are VERIFIED by current code and regression tests, but live publisher fetching remains PARTIAL.
+- Changed-but-not-working: no new runtime feature code changed in this commit; no reproducible new application regression found. Current operational mismatch remains blank Render healthCheckPath vs `render.yaml` `/api/health`. Main false-positive risk remains mocked/in-memory tests for AI, Turso, live search/news and external reader; these are not production integration proof. CI also warns about Node.js 20 action deprecation; non-blocking, safe remediation should be separately tested.
+- No code fix was safe to apply because no new runtime defect was reproduced. No paid API/dependency, billing change, paid quota assumption, remote Python execution, destructive data operation or secret change. ₹0 constraint maintained.
+
+## Next priorities
+
+1. Obtain public DNS/HTTP reachability from an independent network and capture public `GET /api/health` JSON without secrets.
+2. Configure backend health check to `/api/health` only via a supported update-existing-service action; never recreate production service as workaround.
+3. Run authenticated Turso and profile/workspace CRUD/read-back only in an authorized disposable test workspace; verify isolation and download.
+4. Separately test live news URL/publisher/date/country provenance and direct webpage extraction versus clearly labeled snippet fallback.
+5. Verify physical Android backup/download/import and cross-device restore. Keep remote Python disabled until account-specific $0 allowance is verified.
