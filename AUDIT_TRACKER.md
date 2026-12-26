@@ -111,3 +111,26 @@ These are automated regression tests; they do not prove that arbitrary external 
 3. Run authenticated Turso and profile/workspace CRUD/read-back only in an authorized disposable test workspace; verify isolation and download.
 4. Separately test live news URL/publisher/date/country provenance and direct webpage extraction versus clearly labeled snippet fallback.
 5. Verify physical Android backup/download/import and cross-device restore. Keep remote Python disabled until account-specific $0 allowance is verified.
+
+
+## Independent audit evidence — 2026-12-26 (08:47 IST)
+
+- GitHub main at start of run: `7cc2fb189e35becf5178dc6ac14f9262d275ff76`. Compared with the last application revision `83cc3b18871cc242972ee43cd6fd2094cba63753`, the two intervening commits changed only `AUDIT_TRACKER.md`, `PROJECT_STATUS.md`, and `audits/2026-12-25.md`; no runtime source or test files changed.
+- GitHub Actions push workflow #407 for exact HEAD `7cc2fb1` completed successfully. The single `test` job passed dependency installation, backend compilation, frontend JavaScript syntax, frontend behavior tests, and backend tests.
+- Render backend service `srv-dbj1f23bc2fs73bj179g`: plan `free`, Docker web service, branch `main`, auto-deploy enabled. Latest deploy `dep-dcn043c9v7es73bp672g` for `7cc2fb1` is `live`; Render deploy-ended event reports success. Runtime logs from 2026-12-25 show application startup complete, Uvicorn bound to `0.0.0.0:10000`, and internal HEAD / plus GET / returned 200.
+- Render frontend service `srv-dbk5bm0u01pc7393jgtg`: static site, publish path `static`, empty build command, branch `main`, auto-deploy enabled. Latest deploy `dep-dcn043c9v7es73bp67bg` for `7cc2fb1` is `live`; deploy-ended event reports success.
+- Live backend Render `healthCheckPath` is still empty while repository `render.yaml` declares `/api/health`. The available Render integration exposes no supported update-existing-service settings operation; no unsafe service recreation or configuration mutation was attempted.
+- Render error-level logs for both services returned no entries in the queried seven-day window. Backend request logs returned no entries, including no `/api/health` request. CPU, memory, request-count and latency metric series returned empty arrays; therefore no current traffic, latency, or resource baseline is claimed.
+- Fresh GET probes from both the web and container audit environments to `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com/` failed DNS resolution (`Temporary failure in name resolution`). No public HTTP status or health JSON is claimed.
+- Current `tests/test_health.py` covers the endpoint using mocked Turso connectivity. `tests/test_cloud_persistence.py` explicitly uses an in-memory SQLite compatibility double, not a production Turso account. These tests validate code paths but do not prove deployed database connectivity. Source review confirms Turso-primary selection and separate health fields; no secrets or environment-variable values were read.
+- Current app source and frontend were inspected. Website-reader DNS pinning, TLS SNI preservation, redirect revalidation and response-size protections remain covered by regression tests. The current branch has no runtime-source changes after `83cc3b1`.
+- Feature status: GitHub CI #407 VERIFIED; backend deployment/startup VERIFIED; frontend deployment VERIFIED; website-reader security code/tests VERIFIED. Public frontend/API HTTP PARTIAL; Render health-check config PARTIAL; Turso production connectivity, cloud memory/profile, workspace CRUD/download and cross-device restore PARTIAL; AI provider live calls/chat, live news provenance, live webpage extraction, Android interactions, export/import, CORS/rate-limit production behavior and performance PARTIAL; full remote Python sandbox NOT TESTED.
+- Cost/safety: backend Render Free plan confirmed; no paid upgrade, dependency, API call, billing change, secret read/change, production data mutation, or remote Python execution. Current Turso public pricing lists a $0 Free plan (100 databases, 5 GB storage, 500M row reads, 10M row writes, 3 GB sync); pricing page says excess usage can be billed when overages are enabled. Account-specific plan/overage setting was not inspected, so no entitlement or zero-bill guarantee is inferred. Keep remote execution disabled until the actual provider account allowance is confirmed at $0.
+
+## Next priorities (2026-12-26)
+
+1. Obtain public DNS/HTTP reachability from an independent network and capture non-secret `/api/health` fields.
+2. Reconcile the existing Render health-check setting only through a supported update-existing-service action; do not recreate production services.
+3. Run authenticated profile/workspace CRUD and read-after-write only in an explicitly authorized disposable test workspace, then verify backup restoration on another browser/device.
+4. Verify live news publisher URLs/dates/country provenance and direct webpage extraction separately from search-snippet fallback.
+5. Verify Android file-picker backup/import and keep remote Python disabled until account-specific $0 eligibility is confirmed.

@@ -692,3 +692,24 @@ Status meanings:
 - Turso is documented as primary cloud storage when configured; PostgreSQL is legacy fallback. No secrets/values were read. No authenticated production profile/workspace round-trip or cross-device persistence test was run. Cloud memory/workspace remain PARTIAL.
 - Frontend/mobile, provider chat, live news, direct webpage extraction, GitHub reader, chat export/import, security and performance remain PARTIAL pending deployed end-to-end checks. Cloud Python sandbox remains NOT TESTED; Tensorlake's current official pricing lists a $0 Free tier, but the user's connected account tier/allowance was not independently verified, so remote execution remains disabled.
 - No paid upgrades, dependencies, API calls, billing changes, secret changes, production data mutations, or remote sandbox execution. Full evidence: [audits/2026-12-24.md](audits/2026-12-24.md).
+
+
+# Current status snapshot — 2026-12-26
+
+This entry supersedes older status rows above where evidence is newer.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| GitHub main / CI | VERIFIED | Start-of-run HEAD `7cc2fb1`; push workflow #407 passed all dependency, compile, frontend syntax/behavior and backend test steps. |
+| Backend deployment | VERIFIED | `dep-dcn043c9v7es73bp672g` for `7cc2fb1` LIVE; Uvicorn startup and internal root HEAD/GET 200 appear in Render logs. |
+| Frontend deployment | VERIFIED | `dep-dcn043c9v7es73bp67bg` for `7cc2fb1` LIVE; static publish completed. |
+| Runtime source changes | VERIFIED | No runtime source or test changes in the two commits since `83cc3b1`; only audit/status documentation changed. |
+| Website-reader security | VERIFIED (code/tests) | DNS pinning, TLS SNI, redirect validation and response-size regression tests present. Live third-party fetching remains unverified. |
+| Public HTTP / health JSON | PARTIAL | Fresh probes to backend `/api/health` and frontend root failed DNS resolution from web and container audit environments. |
+| Render health-check setting | PARTIAL | Live backend setting blank; repo `render.yaml` says `/api/health`. No supported safe update-existing-service action available. |
+| Render logs / metrics | PARTIAL | No error-level entries returned for 7 days; request logs and metrics empty, so no traffic or performance conclusion. |
+| Turso / cloud memory / workspace | PARTIAL | Health tests mock Turso connectivity; persistence tests use in-memory SQLite compatibility double. No production authenticated round-trip or cross-device restore. |
+| AI providers/chat, world news, live webpage read, Android, backup/import, CORS/security/performance | PARTIAL | Not fully end-to-end verified against deployed service. |
+| Full remote Python sandbox | NOT TESTED | Disabled until account-specific $0 allowance is verified. |
+
+Evidence: [audits/2026-12-26.md](audits/2026-12-26.md). No secrets, paid dependencies, provider calls, billing changes, production data mutations, or remote sandbox execution.
