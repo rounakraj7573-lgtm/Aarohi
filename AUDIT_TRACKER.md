@@ -134,3 +134,26 @@ These are automated regression tests; they do not prove that arbitrary external 
 3. Run authenticated profile/workspace CRUD and read-after-write only in an explicitly authorized disposable test workspace, then verify backup restoration on another browser/device.
 4. Verify live news publisher URLs/dates/country provenance and direct webpage extraction separately from search-snippet fallback.
 5. Verify Android file-picker backup/import and keep remote Python disabled until account-specific $0 eligibility is confirmed.
+
+
+## Independent audit refresh — 2026-12-26 (10:52 IST)
+
+- Current GitHub main HEAD: `77a16303887e96bd16aeae5d184ac129220d1c31`, commit timestamp 2026-12-26T03:20:15Z. The commit diff changes only `AUDIT_TRACKER.md`, `PROJECT_STATUS.md`, and `audits/2026-12-26.md`; no application source or test file changed. Its message includes `[skip render]`.
+- GitHub Actions run #408, ID `51889591238`, exact HEAD `77a1630`: completed SUCCESS at 2026-12-26T03:20:57Z. The single test job passed dependency installation, backend compilation, frontend JS syntax, frontend behavior tests, and backend tests. The API job summary does not expose test counts; do not infer new counts from prior run #406.
+- Render backend latest LIVE deployment remains `dep-dcn043c9v7es73bp672g`, commit `7cc2fb1`; frontend latest LIVE deployment remains `dep-dcn043c9v7es73bp67bg`, commit `7cc2fb1`. Both deploys completed successfully on 2026-12-25. Render emitted `commit_ignored` events for HEAD `77a1630`, consistent with the explicit `[skip render]` marker; no new Render deployment was expected or triggered.
+- Current backend service configuration was read: plan `free`, branch `main`, auto-deploy enabled, not suspended, but live `healthCheckPath` remains empty. Repository `render.yaml` still specifies `/api/health`. This mismatch is unchanged; the connected Render tools still do not expose a supported safe update-existing-service settings operation.
+- Current frontend service configuration: static site, branch `main`, publish path `static`, empty build command, not suspended. Both services are configured on the Free plan.
+- Render error/critical logs queried for both services from 2026-12-19T00:00Z to 2026-12-26T05:30Z returned zero entries. Backend recent logs show successful container build, application startup complete, Uvicorn listening on `0.0.0.0:10000`, and internal HEAD / and GET / 200 for the 2026-12-25 deploy. No newer backend request logs were returned in the current window. Static sites do not emit runtime logs in Render.
+- Fresh public probes this run: web open of `https://aarohi-rbub.onrender.com/api/health` and `https://aarohi-home.onrender.com/` both returned tool-level inaccessible/internal errors. These do not establish an application HTTP status or prove a DNS outage. Public API health JSON and frontend browser rendering remain PARTIAL.
+- Source/test review: `tests/test_health.py` mocks Turso connection status, so it verifies health response logic, not production DB connectivity. `tests/test_cloud_persistence.py` explicitly uses an in-memory SQLite compatibility double; its workspace CRUD and namespace-isolation tests are not proof of production Turso persistence. No authenticated disposable workspace credentials were available/used. This is a documented false-positive risk if these unit tests are described as cloud integration tests.
+- Feature ledger remains VERIFIED 3 (CI, backend deploy/startup, frontend deploy); PARTIAL 13 (homepage/mobile, public API/health, AI providers/chat, memory, workspace CRUD/persistence, backup export/import, calculator, world news/search, live website reader, GitHub reader, CORS/auth/rate limits, security, performance/error handling); FAIL 0; NOT TESTED 2 (cross-device restore, remote Python execution). Reader DNS pinning/TLS SNI/redirect/response-size safeguards remain code/test-verified, but live publisher fetch remains PARTIAL.
+- Changed-but-not-working/regression review: no runtime code changed in the new commit range; no new app regression evidenced. Persistent medium-severity configuration mismatch: blank live Render health check vs `render.yaml` `/api/health`. Missing production evidence remains for live provider requests, Turso read-after-write, real news URL/publisher/date/country provenance, direct page extraction vs snippet fallback, mobile backup/import, and performance. No safe source fix was justified by reproduced evidence.
+- Cost/safety: no paid plan/API/dependency, billing change, secret access/change, production workspace read/write, destructive data operation, or remote Python execution. ₹0 constraint preserved.
+
+## Next priorities — 2026-12-26 refresh
+
+1. Obtain a successful public HTTP probe from a reachable independent network and capture non-secret `/api/health` fields.
+2. Reconcile the existing Render health-check setting only if a supported update-existing-service operation becomes available; do not recreate the service.
+3. Use an authorized disposable test workspace for authenticated Turso CRUD/read-after-write/download and namespace isolation.
+4. Verify live news provenance and distinguish direct website-reader fetch from search-snippet fallback.
+5. Verify Android backup/import and second-device restore; keep remote Python disabled until a genuine account-specific $0 allowance is established.
