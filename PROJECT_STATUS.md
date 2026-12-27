@@ -713,3 +713,21 @@ This entry supersedes older status rows above where evidence is newer.
 | Full remote Python sandbox | NOT TESTED | Disabled until account-specific $0 allowance is verified. |
 
 Evidence: [audits/2026-12-26.md](audits/2026-12-26.md). No secrets, paid dependencies, provider calls, billing changes, production data mutations, or remote sandbox execution.
+
+## Latest independent audit — 2026-12-27 (08:40 IST)
+
+This update supersedes older snapshot rows above where the evidence is newer.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| GitHub main | VERIFIED | Latest documentation-only audit commits: `6ba88b0` and `460ae0d`; baseline application revision remains `83cc3b1`. No runtime source/test changes since the prior audited baseline. |
+| GitHub CI | VERIFIED | Push run #409 for baseline `d1ef89c` passed: 24 frontend behavior tests and 150 backend tests; compile and JS syntax checks passed. The newest two audit-only commits have no associated push workflow runs returned. |
+| Backend Render | VERIFIED | Service `srv-dbj1f23bc2fs73bj179g`, Free plan, not suspended; latest LIVE deploy `dep-dcn043c9v7es73bp672g` on `7cc2fb1` (2026-12-25). Startup and internal root GET 200 are present in that deploy's logs. |
+| Frontend Render | VERIFIED | Service `srv-dbk5bm0u01pc7393jgtg`, Free static site, not suspended; latest LIVE deploy `dep-dcn043c9v7es73bp67bg` on `7cc2fb1` (2026-12-25). |
+| Public HTTP / health JSON | PARTIAL | Fresh curl from audit runtime returned HTTP 000 / DNS resolution failure for backend `/api/health` and frontend root; web fetch also inaccessible. No public HTTP success claimed. |
+| Render health-check setting | PARTIAL | Existing backend setting is empty while `render.yaml` declares `/api/health`. No supported safe update-existing-service operation available; service not recreated. |
+| Logs / metrics | PARTIAL | Last 24h error/critical logs and request logs returned no entries; CPU/memory/request/latency metric series were empty. No traffic or performance inference. |
+| Cloud storage / memory / workspace | PARTIAL | Health tests mock Turso; persistence tests use in-memory SQLite compatibility double. No authenticated production cloud round-trip. |
+| Other product features | PARTIAL / NOT TESTED | AI/chat, live news, direct live webpage reading, Android, backup/device restore, CORS/security/performance remain partially verified; second-device restore and remote cloud Python remain NOT TESTED. |
+
+Full evidence and per-feature ledger: [audits/2026-12-27.md](audits/2026-12-27.md). Durable checklist: [AUDIT_TRACKER.md](AUDIT_TRACKER.md). No paid service/API/dependency, billing change, secret access/change, production workspace mutation or remote Python execution.
