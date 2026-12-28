@@ -211,3 +211,26 @@ These are automated regression tests; they do not prove that arbitrary external 
 5. Verify live provider chat, multi-country news provenance, direct webpage extraction versus snippet fallback, and real Android file picker flows.
 6. Keep remote Python disabled until the actual account's zero-cost entitlement and overage protection are confirmed.
 7. Update GitHub Actions to Node 24-compatible action versions in a separately tested change; current warnings are non-blocking.
+
+
+## Independent rerun evidence — 2026-12-28 (11:18 IST)
+
+- Exact main HEAD at start of this run: `ee6e6b2d456bcd49863c9d344847b2955e9e7d4a`. Recent commits `5f0fde1`, `04676c8`, and `ee6e6b2` are audit/status documentation only. Compare from last LIVE Render commit `7cc2fb189e35becf5178dc6ac14f9262d275ff76` to `ee6e6b2`: 10 commits ahead, 0 behind; changed files are only `AUDIT_TRACKER.md`, `PROJECT_STATUS.md`, `audits/2026-12-26.md`, `audits/2026-12-27.md`, and `audits/2026-12-28.md`. No runtime source or test files changed.
+- GitHub Actions push run #417, ID `52219800769`, for exact HEAD `ee6e6b2`: SUCCESS. All 8 substantive job steps passed: checkout, Python setup, dependency install, backend compile, frontend JS syntax, frontend behavior tests, backend tests. The connector did not expose test counts for this run; no exact count is inferred. Previous 150 backend / 24 frontend counts are not reused as current-run results.
+- Actual Render backend config: service `srv-dbj1f23bc2fs73bj179g`, web service, Free, branch main, auto-deploy enabled, not suspended; `healthCheckPath` is empty. Latest LIVE deploy remains `dep-dcn043c9v7es73bp672g` on `7cc2fb1`, completed 2026-12-25T05:42:25Z.
+- Actual Render frontend config: service `srv-dbk5bm0u01pc7393jgtg`, static site, Free, publish path `static`, not suspended. Latest LIVE deploy remains `dep-dcn043c9v7es73bp67bg` on `7cc2fb1`, completed 2026-12-25T05:41:40Z.
+- Render deploy history confirms documentation commits were not deployed; the latest application runtime is still `7cc2fb1`. No new runtime regression is attributable to the documentation-only commits.
+- `render.yaml` still declares service name `aarohi-ai` and `healthCheckPath: /api/health`, while the existing Render web service is named `Aarohi` and its live health-check path is blank. This is a configuration mismatch with potential resource-mapping risk; do not blindly sync or recreate. No settings changed.
+- Fresh web opens this run for backend `/api/health` and frontend root both returned inaccessible/internal error. Render log query for 2026-12-27T00:00Z–2026-12-28T04:00Z returned no entries; CPU, memory, request-count and latency metrics returned empty arrays. These are unavailable observations, not proof of zero errors, zero traffic, or healthy performance.
+- Test false-positive boundary rechecked: `tests/test_health.py` mocks Turso connectivity; `tests/test_cloud_persistence.py` uses an in-memory SQLite compatibility double. These do not prove production Turso connectivity or authenticated durable persistence.
+- Feature ledger remains VERIFIED 3 (current CI #417; backend service/deployment configuration and latest known LIVE deploy; frontend service/deployment configuration and latest known LIVE deploy), PARTIAL 13 (homepage/mobile, public API/health, AI/chat, memory, workspace CRUD/persistence/download, backup, calculator, live news, live website fetch, GitHub reader, CORS/auth/rate limits, security, errors/performance), FAIL 0, NOT TESTED 2 (cross-device restore; real remote cloud Python).
+- No new application bug was reproduced; no runtime code fix was safe or justified. No secrets or secret values read/changed, no production workspace data accessed, no billing/plan changes, no paid API/dependency, no destructive operation, and no remote Python execution.
+
+### Next priorities
+
+1. Resolve the Render Blueprint/live-service mapping and health-check mismatch only through a supported update-existing-service workflow; do not sync/recreate the service blindly.
+2. Obtain a working independent public-network probe for frontend root and backend `GET /api/health`.
+3. Verify Turso CRUD/read-after-write with an authorized disposable workspace, not user data.
+4. Verify actual backup import/export and second-device restore.
+5. Verify live provider chat, real multi-country article provenance, live webpage fetch vs snippet fallback, and Android flows.
+6. Keep remote Python disabled until account-specific zero-cost entitlements and overage controls are confirmed.
