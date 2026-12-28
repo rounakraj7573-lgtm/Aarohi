@@ -1,8 +1,8 @@
 # Aarohi independent audit tracker
 
-Last audit: 2026-12-23 (UTC)
+Last audit: 2026-12-28 (IST)
 Repository: `rounakraj7573-lgtm/Aarohi`, branch `main`
-Current HEAD: `5a25f988782a918fe9abebb9fd5b6fc128655ddd`
+Current HEAD: `87a0773157031f6528673a49eb88019adfdddbb1`
 Backend: `srv-dbj1f23bc2fs73bj179g`
 Frontend: `srv-dbk5bm0u01pc7393jgtg`
 Budget constraint: ₹0 only. No billing change, paid dependency, paid provider call, secret value read/changed, or remote Python execution.
@@ -185,3 +185,29 @@ These are automated regression tests; they do not prove that arbitrary external 
 - False-positive boundary confirmed: `tests/test_health.py` mocks Turso connectivity; `tests/test_cloud_persistence.py` uses an in-memory SQLite compatibility double. No authenticated production Turso CRUD/read-after-write/download was performed.
 - Status counts: VERIFIED 3 (CI, backend deployment/startup, frontend deployment); PARTIAL 13 (homepage/mobile, public API/health, AI/chat, memory, workspace CRUD/persistence/download, backup, calculator, live news, live website reader, GitHub reader, CORS/auth/rate limits, security, performance/errors); FAIL 0; NOT TESTED 2 (cross-device restore, real remote cloud Python).
 - No runtime code change or new application regression was evidenced; no code fix justified. No secrets, private workspace data, paid services/APIs/dependencies, billing changes or destructive operations touched. Both Render plans remain Free; ₹0 condition preserved. Full detail: `audits/2026-12-27.md`.
+
+
+## Independent audit — 2026-12-28 (09:18 IST)
+
+- Repository `main` HEAD at audit: `87a0773157031f6528673a49eb88019adfdddbb1`. Compare against the latest LIVE Render commit `7cc2fb189e35becf5178dc6ac14f9262d275ff76`: 7 commits ahead, 0 behind; changed paths are documentation only (`AUDIT_TRACKER.md`, `PROJECT_STATUS.md`, `audits/2026-12-26.md`, `audits/2026-12-27.md`). No runtime source or test file changed in this range.
+- GitHub Actions push run #414, ID `52062219983`, for exact HEAD `87a0773`: SUCCESS. Dependency installation, backend compile, frontend JS syntax, frontend behavior-test step, and backend pytest step all succeeded. Backend pytest: 150 passed in 4.19s. Frontend behavior-test step completed successfully; the job log did not expose a concise count, so no exact count is inferred. Non-blocking warnings: Node.js 20 action deprecation for checkout@v4/setup-python@v5 and Python `punycode` deprecation.
+- Backend service `srv-dbj1f23bc2fs73bj179g`: actual Render configuration confirms web service, Free plan, branch main, auto-deploy enabled, not suspended; actual `healthCheckPath` remains empty. Latest LIVE deploy `dep-dcn043c9v7es73bp672g` is commit `7cc2fb1`, completed 2026-12-25T05:42:25Z.
+- Frontend service `srv-dbk5bm0u01pc7393jgtg`: actual Render configuration confirms static site, publish path `static`, not suspended. Latest LIVE deploy `dep-dcn043c9v7es73bp67bg` is commit `7cc2fb1`, completed 2026-12-25T05:41:40Z.
+- Render event history shows all post-deploy documentation commits (`d1ef89c`, `a33cbba`, `460ae0d`, `6ba88b0`, `7f06d04`, `87a0773`) were intentionally `commit_ignored` by Render; no new app deploy was expected. Both services remain unsuspended.
+- Fresh container curl probes to backend `/api/health` and frontend `/` returned HTTP 000 / curl exit 6 (DNS resolution failure). Fresh web opens also reported both URLs inaccessible. This is an audit-network resolution failure, not proof that Render is down; no public HTTP status or health JSON is claimed.
+- Render log queries for both services from 2026-12-27T09:00Z to 2026-12-28T04:00Z returned no entries. Backend CPU, memory, HTTP request-count and latency metrics returned empty arrays. Do not infer zero traffic, zero errors or good performance from empty results.
+- Render environment-variable names (values not read): `GEMINI_API_KEY`, `GROQ_API_KEY`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `DATABASE_URL`, `TENSORLAKE_API_KEY`, plus other configuration names. This confirms names exist in the service environment listing only; key validity, account entitlements and provider availability are unverified. `AAROHI_ACCESS_CODE` is also still listed; its value was not read or changed.
+- Current `app.py` selects Turso as canonical storage when `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` are configured, with PostgreSQL as legacy fallback; if configured storage is unavailable, workspace/profile operations return 503 rather than silently switching private data to temporary memory. `tests/test_health.py` mocks Turso connectivity and `tests/test_cloud_persistence.py` uses an in-memory SQLite compatibility double. These verify logic, not production Turso connectivity or real multi-session persistence.
+- `render.yaml` declares service name `aarohi-ai` and `healthCheckPath: /api/health`; the existing Render web service is named `Aarohi` and its health path is empty. This Blueprint/live-service mismatch is not safe to auto-sync without reviewing resource mapping; no service settings, secrets or deploys were changed.
+- Status ledger: VERIFIED 3 (CI #414; backend service/deployment configuration and latest known LIVE deploy; frontend service/deployment configuration and latest known LIVE deploy); PARTIAL 13 (public HTTP/health, Render health configuration, mobile/homepage, AI/chat, cloud memory, workspace CRUD/download, backup import/export, calculator, live news provenance, live webpage fetch, search snippets, GitHub reader, CORS/auth/rate limits/security/performance); NOT TESTED 2 (cross-device restore, real remote cloud Python); FAIL 0. The public health check, database and product features remain PARTIAL despite successful unit tests/deployments.
+- No new application runtime defect was reproduced, and no runtime source/test change was justified. No production workspace data accessed or modified; no secret values read/changed; no billing/plan changes, paid dependencies, paid provider calls, or remote Python execution.
+
+### Next priorities
+
+1. Obtain public DNS/HTTP reachability from a working independent network and capture non-secret `GET /api/health` fields.
+2. Reconcile the live Render health-check setting only through a supported update-existing-service control; do not sync/recreate a potentially mismatched Blueprint.
+3. Verify authenticated Turso save/read/update/delete and profile read-after-write using an authorized disposable workspace; never inspect user workspace contents.
+4. Verify backup import/export and second-device restore.
+5. Verify live provider chat, multi-country news provenance, direct webpage extraction versus snippet fallback, and real Android file picker flows.
+6. Keep remote Python disabled until the actual account's zero-cost entitlement and overage protection are confirmed.
+7. Update GitHub Actions to Node 24-compatible action versions in a separately tested change; current warnings are non-blocking.
