@@ -731,3 +731,24 @@ This update supersedes older snapshot rows above where the evidence is newer.
 | Other product features | PARTIAL / NOT TESTED | AI/chat, live news, direct live webpage reading, Android, backup/device restore, CORS/security/performance remain partially verified; second-device restore and remote cloud Python remain NOT TESTED. |
 
 Full evidence and per-feature ledger: [audits/2026-12-27.md](audits/2026-12-27.md). Durable checklist: [AUDIT_TRACKER.md](AUDIT_TRACKER.md). No paid service/API/dependency, billing change, secret access/change, production workspace mutation or remote Python execution.
+
+
+## Latest independent audit — 2026-12-28 (09:18 IST)
+
+| Area | Status | Current evidence |
+|---|---|---|
+| GitHub main / CI | VERIFIED | HEAD `87a0773`; Actions push run #414 succeeded. Backend pytest: 150 passed; dependency install, compile, frontend syntax and frontend behavior-test steps passed. |
+| Backend Render | VERIFIED | Free web service, not suspended; latest known LIVE deploy `dep-dcn043c9v7es73bp672g` on `7cc2fb1` (2026-12-25). |
+| Frontend Render | VERIFIED | Free static site, publish path `static`, not suspended; latest known LIVE deploy `dep-dcn043c9v7es73bp67bg` on `7cc2fb1` (2026-12-25). |
+| Public HTTP / health JSON | PARTIAL | Fresh curl returned HTTP 000 / DNS exit 6 for both URLs; web retrieval also inaccessible. |
+| Render health-check configuration | PARTIAL | `render.yaml` specifies `/api/health`; live backend setting is empty. Blueprint service name differs from existing service name; no sync or recreation attempted. |
+| Render logs / metrics | PARTIAL | Queries returned no log entries and empty CPU/memory/request/latency series; no performance or zero-error conclusion. |
+| AI providers / chat | PARTIAL | Gemini/Groq variable names appear in Render's key-name listing; values and live provider calls not checked. |
+| Cloud memory / workspace | PARTIAL | Turso-primary/PostgreSQL-fallback code exists; tests mock Turso or use in-memory SQLite. No authenticated production round-trip. |
+| Backup / cross-device restore | PARTIAL / NOT TESTED | Code/tests exist; no real second-device restore. |
+| Research/news / website reader | PARTIAL | Security and parser tests exist; no live publisher provenance or direct page fetch; snippets are not treated as live-page content. |
+| Mobile / calculator / GitHub reader | PARTIAL | Source and automated coverage exist; no live Android/browser end-to-end verification. |
+| Python cloud execution | NOT TESTED | Remote execution not enabled; keep disabled pending account-specific $0 and overage verification. |
+| CORS/auth/rate limits/security | PARTIAL | Selected source/unit coverage only; no production penetration or abuse test. |
+
+Current code baseline remains the code included in deployed commit `7cc2fb1`; later commits through `87a0773` are documentation-only. No new runtime bug was reproduced. No secrets, billing, plans, production user data or paid services changed.
