@@ -234,3 +234,27 @@ These are automated regression tests; they do not prove that arbitrary external 
 4. Verify actual backup import/export and second-device restore.
 5. Verify live provider chat, real multi-country article provenance, live webpage fetch vs snippet fallback, and Android flows.
 6. Keep remote Python disabled until account-specific zero-cost entitlements and overage controls are confirmed.
+
+
+## Independent audit — 2026-12-29
+
+- GitHub main HEAD at audit: `5dfd39adc6abb8eea6a31ab84acbf96e7c060c70`. Compare from latest prior LIVE baseline `7cc2fb1`: 12 commits ahead, 0 behind; changed paths are audit/status Markdown only. No application source or test file changed.
+- GitHub Actions push workflow #419 (run ID `52234580011`) for exact HEAD `5dfd39a`: SUCCESS. Frontend Node tests: 24 passed, 0 failed; backend pytest: 150 passed in 3.43s; compile and JS syntax steps passed. Non-blocking warnings: checkout@v4/setup-python@v5 Node.js 20 deprecation and Python `punycode` deprecation.
+- Backend service `srv-dbj1f23bc2fs73bj179g`: Free web service, branch main, auto-deploy enabled, not suspended; live deploy `dep-dcovgtnt1lnc73bfnkc0` for `5dfd39a`. Runtime logs show startup complete, Uvicorn on port 10000, internal HEAD / 200 and GET / 200.
+- Frontend service `srv-dbk5bm0u01pc7393jgtg`: static site, publish path `static`, not suspended; live deploy `dep-dcovgtnt1lnc73bfnkcg` for `5dfd39a`. Build logs show empty build command skipped and static publish complete.
+- Live backend `healthCheckPath` remains empty; repository `render.yaml` declares service name `aarohi-ai` and `/api/health`, while actual service name is `Aarohi`. Do not blindly sync/recreate the Blueprint.
+- Direct public requests to backend `/api/health` and frontend root failed DNS resolution in both web and container audit environments. This is an audit-network failure, not proof Render is down. Render logs in the last 24h returned no error/warning entries and no `/api/health` request entries. HTTP request/latency metrics were empty; backend CPU/memory metrics were sparse (one memory sample ~302 MB). Do not infer healthy performance or zero traffic from missing data.
+- Current source confirms Turso-primary user storage with PostgreSQL/Neon fallback only when Turso is not configured; configured-but-unavailable Turso returns 503 rather than silently splitting data. Health separates process liveness from storage readiness.
+- `tests/test_health.py` mocks Turso connectivity; `tests/test_cloud_persistence.py` uses an in-memory SQLite compatibility double. CI verifies 24 frontend + 150 backend tests, not a live production Turso account or cross-device persistence.
+- Feature status: VERIFIED 3 (CI #419, backend deployment/startup, frontend deployment/publish); PARTIAL 13 (public HTTP/health, health-check configuration, mobile, providers/chat, live news, direct webpage read, snippet fallback, Turso/PostgreSQL production connection, cloud memory, workspace CRUD/download, backup real-device restore, CORS/auth/security, error handling/performance); NOT TESTED 2 (cross-device restore, remote cloud Python); FAIL 0.
+- No runtime bug reproduced; no application code/test change justified. No secrets or values read/changed, no production workspace data accessed, no paid services/dependencies/API calls, no billing or plan changes, and no remote Python execution.
+- Full report: `audits/2026-12-29.md`.
+
+### Next priorities
+1. Safely reconcile the existing Render health-check setting without blindly syncing/recreating the mismatched Blueprint.
+2. Obtain public HTTP/health response from a working independent network.
+3. Verify Turso CRUD/profile read-after-write with an authorized disposable workspace.
+4. Verify backup import/export and second-device restore.
+5. Verify live provider chat, real article provenance, direct webpage fetch versus snippet fallback, and Android flows.
+6. Keep remote Python disabled pending account-specific zero-cost and overage verification.
+7. Migrate GitHub Actions to Node 24-compatible action versions in a separate tested change.
