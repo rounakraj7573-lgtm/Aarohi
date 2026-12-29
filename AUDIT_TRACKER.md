@@ -258,3 +258,27 @@ These are automated regression tests; they do not prove that arbitrary external 
 5. Verify live provider chat, real article provenance, direct webpage fetch versus snippet fallback, and Android flows.
 6. Keep remote Python disabled pending account-specific zero-cost and overage verification.
 7. Migrate GitHub Actions to Node 24-compatible action versions in a separate tested change.
+
+
+## Independent automation rerun — 2026-12-29 10:41 IST
+
+- Exact latest GitHub main HEAD observed: `bc105065647c85ce5a4bda8cb5d6e94fab577f5b`. Latest three commits (`6911209`, `1f49285`, `bc10506`) are audit/status documentation only and all carry `[skip render]`.
+- Compare from last confirmed LIVE application baseline `7cc2fb189e35becf5178dc6ac14f9262d275ff76` to current HEAD: 15 commits ahead, 0 behind. Changed paths are only `AUDIT_TRACKER.md`, `PROJECT_STATUS.md`, and audit Markdown files; no runtime source or test file changed.
+- GitHub Actions push workflow #422 (run ID `52440293367`) for exact HEAD `bc10506`: SUCCESS. All job steps passed, including dependency install, backend compile, frontend JS syntax, frontend behavior tests, and backend tests. This run's connector summary did not provide exact test counts; do not reuse prior run counts as current-run counts.
+- Render backend `srv-dbj1f23bc2fs73bj179g`: Free, branch main, auto-deploy enabled, not suspended. Latest LIVE deploy remains `dep-dcovgtnt1lnc73bfnkc0` on commit `5dfd39a`; the three current audit commits were explicitly ignored by Render.
+- Render frontend `srv-dbk5bm0u01pc7393jgtg`: static site, publish path `static`, not suspended. Latest LIVE deploy remains `dep-dcovgtnt1lnc73bfnkcg` on commit `5dfd39a`; the three current audit commits were explicitly ignored.
+- Backend startup logs for the latest LIVE deploy show startup complete, Uvicorn on `0.0.0.0:10000`, internal `HEAD /` 200 and `GET /` 200. Last-24-hour Render log query (2026-12-28T05:10Z–2026-12-29T05:11Z) returned no backend/frontend error or warning entries and no `/api/health` request entries. Empty logs do not prove zero errors or public health.
+- Fresh web opens for backend `/api/health` and frontend root were inaccessible. Public HTTP remains PARTIAL; this is an audit-network accessibility failure, not evidence that Render is down. Latest metrics query returned empty CPU/memory/request/latency series; no performance guarantee inferred.
+- Live backend `healthCheckPath` remains empty while `render.yaml` declares `/api/health`; Blueprint service name `aarohi-ai` differs from live service name `Aarohi`. Do not blindly sync/recreate the service. No safe update-existing-service operation was used.
+- Source inspection reconfirms Turso is canonical when configured, with PostgreSQL/Neon fallback only when Turso is not configured; configured-but-unavailable Turso returns 503. Workspace endpoints use database storage when configured and bounded in-memory storage otherwise. `tests/test_health.py` mocks Turso connectivity; `tests/test_cloud_persistence.py` uses an in-memory SQLite compatibility double. These do not verify a live Turso account or real multi-device durability.
+- Feature status: VERIFIED 3 (CI #422, backend deployment/startup, frontend deployment/publish); PARTIAL 13 (homepage/mobile, public API/health and health-check configuration, live AI/provider chat, cloud memory, workspace CRUD/download/persistence, backup real-device restore, calculator deployed smoke, live news provenance, live website fetch vs snippet fallback, GitHub reader, CORS/auth/rate limits/security, performance/error handling); FAIL 0; NOT TESTED 2 (cross-device restore, remote cloud Python).
+- No runtime bug was reproduced and no application source/test fix was justified. No secrets or secret values accessed/changed, no private workspace data accessed, no billing/plan changes, no paid API/dependency, no destructive operation, and no remote Python execution.
+- Detailed rerun report: `audits/2026-12-29-rerun-1041.md`.
+
+### Next priorities
+1. Reconcile the live health-check setting only through a supported update-existing-service operation; avoid Blueprint recreation.
+2. Get successful public HTTP checks from an independent network.
+3. Verify authenticated Turso CRUD/read-after-write with a disposable authorized workspace.
+4. Verify backup restore and cross-device isolation.
+5. Verify live provider chat, live article provenance, and webpage direct-fetch versus fallback.
+6. Keep remote Python disabled until account-specific zero-cost entitlement and overage controls are confirmed.
