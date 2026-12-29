@@ -752,3 +752,15 @@ Full evidence and per-feature ledger: [audits/2026-12-27.md](audits/2026-12-27.m
 | CORS/auth/rate limits/security | PARTIAL | Selected source/unit coverage only; no production penetration or abuse test. |
 
 Current code baseline remains the code included in deployed commit `7cc2fb1`; later commits through `87a0773` are documentation-only. No new runtime bug was reproduced. No secrets, billing, plans, production user data or paid services changed.
+
+
+## Independent verification — 2026-12-29
+
+- GitHub main latest audit commit: `5dfd39a`; push workflow #419 passed (24 frontend tests, 150 backend tests; compile and JS syntax passed).
+- Backend and frontend Render services are both LIVE on `5dfd39a`; backend startup and internal root GET/HEAD 200 are confirmed in Render logs; frontend static publish completed.
+- Actual backend health-check path remains empty while `render.yaml` says `/api/health`; Blueprint service name also differs from the existing live service. No blind sync/recreation performed.
+- Public DNS/HTTP could not be verified from web/container audit network. Last-24-hour Render error logs and health-path request logs were empty; HTTP request/latency metrics were empty and CPU/memory samples sparse.
+- Turso-primary storage implementation exists, but health and cloud persistence tests mock the connection or use an in-memory SQLite compatibility double. No authenticated production cloud round-trip or second-device restore has been verified.
+- Status: CI/backend/frontend deployment VERIFIED; product features and public HTTP/cloud persistence PARTIAL; cross-device restore and remote cloud Python NOT TESTED. No runtime bug reproduced, so no speculative code fix made.
+- Cost safeguards: both Render services remain Free; no secrets, billing, paid dependencies/APIs, or remote execution changed.
+- Full evidence: `audits/2026-12-29.md`.
