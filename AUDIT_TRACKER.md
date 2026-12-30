@@ -282,3 +282,28 @@ These are automated regression tests; they do not prove that arbitrary external 
 4. Verify backup restore and cross-device isolation.
 5. Verify live provider chat, live article provenance, and webpage direct-fetch versus fallback.
 6. Keep remote Python disabled until account-specific zero-cost entitlement and overage controls are confirmed.
+
+
+## Independent automation rerun — 2026-12-30 (08:42 IST)
+
+- Latest GitHub main commit observed: `a1433710acc7cf9a56a785f83d35b18ef556ab0b`. It is an audit-only Markdown commit.
+- GitHub Actions push workflow #424 (run ID `52454672481`) for that exact commit: SUCCESS. Exact job logs: 24 frontend Node tests passed, 0 failed/skipped; 150 backend pytest tests passed in 4.23s; backend compilation and frontend JavaScript syntax passed.
+- Backend Render service `srv-dbj1f23bc2fs73bj179g`: Free web service, branch main, auto-deploy enabled, not suspended; latest known LIVE deploy `dep-dcovgtnt1lnc73bfnkc0` for `5dfd39a`. Actual `healthCheckPath` remains empty.
+- Frontend Render service `srv-dbk5bm0u01pc7393jgtg`: Free static site, publish path `static`, not suspended; latest known LIVE deploy `dep-dcovgtnt1lnc73bfnkcg` for `5dfd39a`.
+- Render event history confirms latest audit commits `bc10506`, `10ced05`, and `a143371` were `commit_ignored` for both services; no app redeploy was expected.
+- Fresh container curl probes to backend `/api/health` and frontend `/` returned HTTP 000 / curl exit 6 (DNS resolution failure). Fresh web opens were also inaccessible. This is an audit-network resolution failure, not evidence that Render is down; public HTTP remains PARTIAL.
+- Render logs for 2026-12-29T00:00Z–2026-12-30T03:15Z returned an empty list. Backend CPU, memory, request-count and latency metrics returned empty arrays; no traffic/error/performance conclusion is inferred from empty telemetry.
+- Current `tests/test_health.py` mocks Turso connectivity; `tests/test_cloud_persistence.py` uses an in-memory SQLite compatibility double. No live Turso connection or authenticated production data round-trip was established. Current code uses Turso as canonical storage when configured and returns 503 if configured Turso is unavailable; bounded in-memory workspace fallback is temporary when no cloud DB is configured.
+- Existing Render health-check mismatch remains: `render.yaml` declares service `aarohi-ai` and `/api/health`, while live service is named `Aarohi` and has an empty health path. No safe update-existing-service action was available; no Blueprint sync, service recreation or settings mutation was attempted.
+- Official Render Free docs were freshly checked: free web services spin down after 15 minutes idle, have ephemeral local filesystems, and receive 750 free instance hours/month; bandwidth/build pipeline overages may be billable depending on payment/usage configuration, or services/builds can be suspended at limits. Account-specific spend/payment settings remain unverified. No billing settings were changed.
+- Status: VERIFIED 3 (CI #424, backend deployment status, frontend deployment status); PARTIAL 14 (public HTTP/health, health-check configuration, mobile, AI/chat, research/news, direct page reader, snippets, production storage, cloud memory, workspace/download, backup real-device restore, calculator, security/access controls, performance/errors); NOT TESTED 2 (cross-device restore, remote cloud Python); FAIL 0.
+- No runtime bug reproduced; no application code/test change justified. No secrets or secret values accessed/changed, no private workspace data accessed, no paid API/dependency, no billing/plan change, no destructive operation, and no remote Python execution.
+- Full report: `audits/2026-12-30.md`.
+
+### Next priorities
+1. Obtain public HTTP/health response from a working independent network.
+2. Reconcile health-check setting only through supported update-existing-service workflow; avoid unsafe Blueprint recreation.
+3. Verify Turso authenticated CRUD/read-after-write using an authorized disposable workspace.
+4. Verify backup import/export and second-device restoration.
+5. Verify live provider chat, article provenance, and direct webpage fetch versus snippet fallback.
+6. Review spend/payment controls for strict ₹0 usage; keep remote Python disabled until account-specific zero-cost entitlement is verified.
