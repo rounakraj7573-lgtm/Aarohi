@@ -307,3 +307,27 @@ These are automated regression tests; they do not prove that arbitrary external 
 4. Verify backup import/export and second-device restoration.
 5. Verify live provider chat, article provenance, and direct webpage fetch versus snippet fallback.
 6. Review spend/payment controls for strict ₹0 usage; keep remote Python disabled until account-specific zero-cost entitlement is verified.
+
+
+## Independent automation rerun — 2026-12-30 (10:41 IST)
+
+- Latest GitHub main HEAD: `993ded85d93214a11c5a2f1e9c9acc8ae5def1b4`. Compared with the prior audit HEAD `a1433710acc7cf9a56a785f83d35b18ef556ab0b`: exactly 2 commits ahead, 0 behind; changed files are only `AUDIT_TRACKER.md` and `audits/2026-12-30.md`. No application or test source changes.
+- Push workflow #426 (run ID `52669160750`) for HEAD `993ded85`: SUCCESS. Job `162995929876` completed all steps. Exact test output: frontend Node tests 24 passed, 0 failed, 0 skipped; backend pytest 150 passed in 4.18s; `python -m py_compile app.py` and `node --check static/app.js` passed. A Node.js 20 deprecation warning remains for actions/checkout@v4 and actions/setup-python@v5; it is non-blocking.
+- Render backend service `srv-dbj1f23bc2fs73bj179g`: Free Docker web service, branch main, auto-deploy enabled, not suspended; actual healthCheckPath remains empty. Latest known LIVE deployment `dep-dcovgtnt1lnc73bfnkc0` for commit `5dfd39a`; no deploy of current HEAD because latest commits include `[skip render]`.
+- Render frontend service `srv-dbk5bm0u01pc7393jgtg`: Free static site, publish path `static`, not suspended; latest known LIVE deployment `dep-dcovgtnt1lnc73bfnkcg` for commit `5dfd39a`; audit commits were intentionally skipped.
+- Current service configuration reconfirmed: backend name `Aarohi`, plan `free`, `healthCheckPath: ""`; frontend name `aarohi-home`, static site, publish path `static`. Blueprint `render.yaml` still names backend `aarohi-ai` and specifies `/api/health`. This mismatch is not safely reconciled by blind Blueprint sync.
+- Fresh web opens of backend `/api/health` and frontend `/` returned internal-inaccessible errors. This is a probe limitation, not proof that services are down. Render log query 2026-12-29T05:00Z–2026-12-30T05:15Z returned an empty list. Backend CPU, memory, request count, latency and instance metrics were empty; frontend request/latency/bandwidth metrics were empty. Empty telemetry is not evidence of zero errors or healthy performance.
+- Current health tests explicitly monkeypatch Turso connection checks. Current cloud persistence tests use an in-memory SQLite compatibility double. They validate application storage logic but do not establish production Turso connectivity or authenticated live persistence.
+- Fresh official Render docs checked 2026-12-30: Free web services spin down after 15 minutes idle, use ephemeral local filesystems, and share 750 free instance hours per workspace/month; free static sites count against included bandwidth and pipeline minutes. Usage limits and payment/overage settings are account-specific and were not inspected or changed. Do not describe Free as an unlimited ₹0 guarantee. Sources: https://render.com/docs/free and https://render.com/docs/health-checks.
+- Status counts (18 grouped feature areas): VERIFIED 3 (CI, backend deployment status, frontend deployment status); PARTIAL 13 (homepage/mobile; backend API/health and health-check config; AI/chat; memory; workspace CRUD/persistence/download; backup export/import; calculator; web search/news; website reader live-fetch versus snippet fallback; restricted Python evaluator; CORS/auth/rate limits; security; errors/performance); NOT TESTED 2 (cross-device restore; remote cloud Python); FAIL 0.
+- No new runtime bug reproduced. No application code/test change justified. No secrets read/changed, no private workspace data accessed, no destructive operation, no paid API/dependency, no billing or plan change, and no remote Python execution.
+- Detailed report: `audits/2026-12-30-rerun-1041.md`.
+
+### Next priorities
+1. Obtain public HTTP/health responses from a working independent network.
+2. Resolve the Render health-check setting only through a supported update-existing-service path; do not blindly sync/recreate the mismatched Blueprint.
+3. Verify real Turso CRUD/read-after-write using an authorized disposable workspace.
+4. Verify real backup import/export and second-device restore.
+5. Verify live provider chat, multi-country news provenance, and live page fetch separately from search snippets.
+6. Review account-specific Render spend/payment controls to preserve the strict ₹0 requirement; do not change billing.
+7. Keep remote Python disabled until genuine zero-cost entitlement and overage protection are confirmed.
