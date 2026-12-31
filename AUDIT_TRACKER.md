@@ -354,3 +354,27 @@ These are automated regression tests; they do not prove that arbitrary external 
 4. Actual workspace CRUD/download and second-device restore.
 5. Live provider/news/webpage verification distinct from snippets.
 6. Confirm account-specific zero-cost and overage settings before any remote execution.
+
+
+## Independent automation rerun — 2026-12-31 10:48 IST
+
+- Latest GitHub main HEAD observed before this tracker update: `89eb29f54cd1c2d2fe52d68b69e35b4d92d79e8f`. Compared with prior HEAD `993ded85d93214a11c5a2f1e9c9acc8ae5def1b4`: 4 commits ahead, 0 behind. Changed paths are workflow CI config and audit/status Markdown only; no application source or feature test files changed.
+- Latest HEAD CI #430 (run `52897558498`) SUCCESS. Exact job `163764251660`: actions/checkout@v7, actions/setup-python@v7; frontend 24 passed / 0 failed / 0 skipped; backend 150 passed in 4.28s; backend compile and frontend syntax checks passed. CI #429 (run `52897375344`) on the Node 24 workflow migration commit also succeeded. The Node.js 20 action warning has been addressed by `.github/workflows/test.yml` v7 actions.
+- Render backend `srv-dbj1f23bc2fs73bj179g`: Free Docker web service, main, auto-deploy enabled, not suspended; actual `healthCheckPath` blank. Latest LIVE deploy `dep-dcovgtnt1lnc73bfnkc0` is for commit `5dfd39a` (2026-12-28).
+- Render frontend `srv-dbk5bm0u01pc7393jgtg`: static site, publish path `static`, not suspended; latest LIVE deploy `dep-dcovgtnt1lnc73bfnkcg` is for commit `5dfd39a` (2026-12-28).
+- Render event history shows commits `9b25d32` and `89eb29f` were `commit_ignored` for both services due to `[skip render]`; current CI/audit-only changes were not deployed, as intended.
+- `render.yaml` still names service `aarohi-ai` and specifies `/api/health`; actual service is `Aarohi` with blank health-check path. Render defaults to TCP checks when no HTTP path is configured; this does not validate application/database readiness. No unsafe Blueprint sync or service recreation.
+- Fresh public web probes for backend `/api/health` and frontend root were inaccessible in this environment. Render logs queried from 2026-12-30 00:00 UTC to 2026-12-31 query time returned empty arrays; CPU, memory, HTTP request and p95 latency series also empty. These results do not prove zero errors, public availability, or good performance.
+- Source inspection: `app.py` uses cloud DB routes when configured; when no cloud DB is configured, workspace files use bounded temporary in-memory storage. `tests/test_health.py` mocks Turso connectivity and `tests/test_cloud_persistence.py` uses an in-memory SQLite compatibility double. CI therefore does not prove production Turso/PostgreSQL connectivity or durable cloud read-after-write.
+- Feature status: VERIFIED 3 (CI, backend deployment state, frontend deployment state); PARTIAL 13 (homepage/mobile; API/health; provider chat; memory; workspace CRUD; cloud persistence/download; backup; calculator; news/search; website/GitHub reader; restricted Python; CORS/auth/rate limits/security; performance/errors); NOT TESTED 2 (cross-device restoration, remote cloud Python); FAIL 0.
+- Detailed evidence: `audits/2026-12-31-rerun-1048.md`.
+- No secrets, private workspace data, billing settings, paid APIs or paid dependencies were touched. No destructive operation or remote Python execution.
+
+### Next priorities
+
+1. Obtain public HTTP/health responses from a working independent network.
+2. Reconcile the existing Render health-check setting only through a supported update-existing-service operation.
+3. Verify authenticated cloud CRUD/read-after-write using a disposable authorized workspace.
+4. Verify workspace download, backup import/export and second-device restore.
+5. Verify live provider chat, real article provenance and direct webpage fetch separately from snippets.
+6. Keep remote Python disabled until account-specific zero-cost entitlement and overage protection are confirmed.
