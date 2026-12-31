@@ -1,3 +1,33 @@
+# Current status snapshot — 2026-12-31
+
+This snapshot supersedes older status rows where the evidence below is newer.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| GitHub main / CI | VERIFIED | Main HEAD `9b25d32`; CI #429 succeeded. 24 frontend and 150 backend tests passed; compile and frontend syntax checks passed. Node 20 action warning resolved by v7 action migration. |
+| Backend deployment | VERIFIED | Render backend service is not suspended; latest listed LIVE deploy `dep-dcovgtnt1lnc73bfnkc0` is for application commit `5dfd39a`. Current changes are CI/audit only. |
+| Frontend deployment | VERIFIED | Render static service is not suspended; latest listed LIVE deploy `dep-dcovgtnt1lnc73bfnkcg` is for `5dfd39a`. |
+| Public backend / frontend HTTP | PARTIAL | Fresh curl requests failed DNS resolution (exit 6, HTTP 000); web opens inaccessible. This does not prove service outage. |
+| Render backend health-check setting | PARTIAL | Actual `healthCheckPath` is empty while `render.yaml` says `/api/health`; no safe update-existing-service action used. |
+| Turso / PostgreSQL production connection | PARTIAL | Source and SQLite compatibility tests exist; no authenticated production DB round-trip. |
+| Cloud memory / workspace / cross-device restore | PARTIAL | DB persistence routes exist when configured; in-memory workspace fallback is temporary. No production round-trip or second-device restore. |
+| AI providers / chat | PARTIAL | Provider registry and mocked tests; no live provider request. |
+| Research / worldwide news | PARTIAL | Search tests exist; live publisher/date/country diversity not verified. |
+| Direct live webpage read | PARTIAL | No live third-party page fetch completed; snippets are not treated as live-page content. |
+| Android / mobile | PARTIAL | Responsive tests/deployment exist; physical Android browser not tested. |
+| Backup export/import | PARTIAL | Automated tests exist; actual device picker and cross-device restore not tested. |
+| Calculator | PARTIAL | Unit tests exist; no deployed browser smoke test. |
+| Restricted Python | PARTIAL | Restricted evaluator tests exist; not general-purpose Python. |
+| Remote cloud Python | NOT TESTED | No remote execution; zero-cost account entitlement not verified. |
+| CORS / auth / rate limits / security | PARTIAL | Source and selected tests cover controls; no external penetration/load test. |
+| Performance / error handling | PARTIAL | Render telemetry empty; no production latency baseline. |
+
+Status counts: VERIFIED 3, PARTIAL 13, NOT TESTED 2, FAIL 0.
+
+Detailed report: `audits/2026-12-31.md`.
+
+---
+
 # Current status snapshot — 2026-12-25
 
 This entry supersedes older status rows where the evidence below is newer.

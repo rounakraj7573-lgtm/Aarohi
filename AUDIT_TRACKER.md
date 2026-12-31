@@ -331,3 +331,26 @@ These are automated regression tests; they do not prove that arbitrary external 
 5. Verify live provider chat, multi-country news provenance, and live page fetch separately from search snippets.
 6. Review account-specific Render spend/payment controls to preserve the strict ₹0 requirement; do not change billing.
 7. Keep remote Python disabled until genuine zero-cost entitlement and overage protection are confirmed.
+
+
+## Independent audit — 2026-12-31
+
+- Main HEAD after CI maintenance: `9b25d32f3c80ad30639143e1f55bc688147c1d2a`.
+- Fixed the observed GitHub Actions Node.js 20 deprecation: `.github/workflows/test.yml` now uses `actions/checkout@v7` and `actions/setup-python@v7` (Node.js 24 runtime). CI #429 (run `52897375344`) succeeded on this exact commit.
+- CI #429 evidence: 24 frontend tests passed, 0 skipped; 150 backend tests passed in 3.50 seconds; backend compilation and frontend syntax checks passed. The Node.js 20 warning no longer appears in the run log.
+- Render backend `srv-dbj1f23bc2fs73bj179g`: plan free, auto-deploy enabled, not suspended; actual `healthCheckPath` remains empty. Latest listed LIVE deploy `dep-dcovgtnt1lnc73bfnkc0` is for application revision `5dfd39a` (2026-12-28).
+- Render frontend `srv-dbk5bm0u01pc7393jgtg`: static site, publish path `static`, not suspended; latest listed LIVE deploy `dep-dcovgtnt1lnc73bfnkcg` is for `5dfd39a` (2026-12-28). Current commits are workflow/audit-only and do not change deployed app files.
+- `render.yaml` still names the backend `aarohi-ai` and specifies `/api/health`; the existing Render service is `Aarohi` with blank `healthCheckPath`. No unsafe Blueprint sync or service recreation.
+- Fresh container curl requests to backend `/api/health` and frontend `/` both failed DNS resolution (exit 6, HTTP 000); web opens also failed. This is an audit-network probe failure, not proof that Render services are down.
+- Render logs for both services (2026-12-30 09:24 IST to 2026-12-31 09:24 IST) returned empty arrays. HTTP request/latency/memory metrics were empty; a combined CPU metric request returned API 400 and is not treated as zero.
+- Source review reconfirmed cloud DB routes when configured and temporary in-memory workspace fallback when cloud storage is not configured. SQLite compatibility tests and mocked health checks do not prove production Turso connectivity or durable cloud round-trip.
+- Status: VERIFIED 3 (CI, backend service/deploy state, frontend service/deploy state); PARTIAL 13; NOT TESTED 2; FAIL 0. Full evidence: `audits/2026-12-31.md`.
+- No secrets, production data, billing, paid dependencies or paid APIs changed. No remote Python execution.
+
+### Next priorities
+1. Public DNS/HTTP health evidence.
+2. Safe existing-service health-check reconciliation.
+3. Authenticated production cloud storage round-trip.
+4. Actual workspace CRUD/download and second-device restore.
+5. Live provider/news/webpage verification distinct from snippets.
+6. Confirm account-specific zero-cost and overage settings before any remote execution.
