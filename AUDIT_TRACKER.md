@@ -378,3 +378,15 @@ These are automated regression tests; they do not prove that arbitrary external 
 4. Verify workspace download, backup import/export and second-device restore.
 5. Verify live provider chat, real article provenance and direct webpage fetch separately from snippets.
 6. Keep remote Python disabled until account-specific zero-cost entitlement and overage protection are confirmed.
+
+
+## Independent audit — 2027-01-01 (08:54 IST)
+
+- Main HEAD: `ef5209ee2653df23af6f7ac554fc627d4b886397`; latest push workflow #432 (`52907640542`) SUCCESS. Job `163797196755` completed all steps. Frontend 24 passed, 0 failed/skipped; backend 150 passed in 4.21s; compile and JS syntax passed.
+- Current CI workflow uses checkout@v7 and setup-python@v7. GitHub comparison from deployed application baseline `5dfd39a` to current HEAD shows 13 commits ahead and 0 behind; changes are CI/audit/status documentation only, with no runtime source or feature-test changes.
+- Backend and frontend Render services are both Free and not suspended. Latest LIVE deploys remain backend `dep-dcovgtnt1lnc73bfnkc0` and frontend `dep-dcovgtnt1lnc73bfnkcg`, both on application/audit commit `5dfd39a` from 2026-12-28. Current CI/audit commits are not deployed to Render.
+- Fresh public web opens and container curl probes for backend `/api/health` and frontend `/` failed. Curl returned HTTP 000 / exit 6 (DNS resolution failure). Render logs and CPU/memory/request/latency/instance metrics for 2026-12-31 08:30Z–2027-01-01 08:55Z returned empty results; this does not prove zero errors, public availability or good performance.
+- Actual backend `healthCheckPath` remains empty while `render.yaml` specifies `/api/health`; no settings change, Blueprint sync or service recreation was attempted.
+- Feature counts: VERIFIED 3 (CI, backend service deployment state, frontend service deployment state); PARTIAL 14 (mobile/homepage, public API, AI/chat, memory, workspace, backup, calculator, news/search, webpage/GitHub reader, restricted Python, security/access controls, performance); NOT TESTED 2 (cross-device restoration, remote cloud Python); FAIL 0.
+- No production database round-trip, live provider call, live news provenance check, direct external page extraction, or Android browser session was possible/attempted. Turso and PostgreSQL persistence tests remain simulated; no secret values or private workspace data accessed.
+- No billing, secrets, paid dependencies/APIs, production data, or remote execution changed. Full evidence: `audits/2027-01-01.md`.
