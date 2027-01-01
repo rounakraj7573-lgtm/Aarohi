@@ -1,3 +1,34 @@
+# Current status snapshot — 2027-01-01 (08:54 IST)
+
+This snapshot supersedes older status rows below where evidence is newer.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| GitHub main / CI | VERIFIED | HEAD before this audit `ef5209e`; push workflow #432 succeeded. 24 frontend and 150 backend tests passed; compile and frontend syntax passed. |
+| Backend Render deployment | VERIFIED | Free service, not suspended; latest LIVE deployment `dep-dcovgtnt1lnc73bfnkc0` remains on `5dfd39a`. |
+| Frontend Render deployment | VERIFIED | Free static site, not suspended; latest LIVE deployment `dep-dcovgtnt1lnc73bfnkcg` remains on `5dfd39a`. |
+| Public backend / frontend HTTP | PARTIAL | Fresh web requests inaccessible; container curl to backend health and frontend root returned HTTP 000 / DNS exit 6. |
+| Render health-check configuration | PARTIAL | Actual backend `healthCheckPath` empty; `render.yaml` specifies `/api/health`. No risky sync or service recreation. |
+| Render logs / metrics | PARTIAL | 24h log queries and CPU/memory/request/latency/instance metric series empty; no performance or zero-error conclusion. |
+| Turso / PostgreSQL production connection | PARTIAL | No authenticated production database round-trip. Existing CI persistence tests use simulated/in-memory backends. |
+| Cloud memory / workspace / cross-device restore | PARTIAL | Persistence code/tests exist; no deployed CRUD/read-after-write or second-device restore. |
+| AI providers / chat | PARTIAL | Source/mocked tests only; no live provider request. |
+| Research / worldwide news | PARTIAL | Live publisher provenance, dates and country diversity not verified. |
+| Direct webpage reader | PARTIAL | Security tests exist; no live external-page extraction verified. Snippet fallback is not counted as live page content. |
+| Android / mobile | PARTIAL | Automated UI behavior checks pass; no physical Android browser session. |
+| Backup export/import | PARTIAL | Automated tests pass; actual browser download/import and second-device restore not tested. |
+| Calculator | PARTIAL | Unit tests exist; no deployed browser smoke test. |
+| Restricted Python | PARTIAL | Restricted evaluator only; not general-purpose cloud execution. |
+| Remote cloud Python | NOT TESTED | Disabled until account-specific ₹0 entitlement and overage controls are verified. |
+| CORS / auth / rate limits / security | PARTIAL | Selected source and automated coverage; no independent production abuse/penetration test. |
+| Performance / error handling | PARTIAL | Render telemetry empty; no reliable production latency baseline. |
+
+Status counts: VERIFIED 3, PARTIAL 14, NOT TESTED 2, FAIL 0.
+
+Detailed evidence: `audits/2027-01-01.md`.
+
+---
+
 # Current status snapshot — 2026-12-31
 
 This snapshot supersedes older status rows where the evidence below is newer.
