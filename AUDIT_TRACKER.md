@@ -390,3 +390,25 @@ These are automated regression tests; they do not prove that arbitrary external 
 - Feature counts: VERIFIED 3 (CI, backend service deployment state, frontend service deployment state); PARTIAL 14 (mobile/homepage, public API, AI/chat, memory, workspace, backup, calculator, news/search, webpage/GitHub reader, restricted Python, security/access controls, performance); NOT TESTED 2 (cross-device restoration, remote cloud Python); FAIL 0.
 - No production database round-trip, live provider call, live news provenance check, direct external page extraction, or Android browser session was possible/attempted. Turso and PostgreSQL persistence tests remain simulated; no secret values or private workspace data accessed.
 - No billing, secrets, paid dependencies/APIs, production data, or remote execution changed. Full evidence: `audits/2027-01-01.md`.
+
+
+## Independent automation rerun — 2027-01-01 11:12 IST
+
+- Current main HEAD before this audit append: `229ca4f2c3669966771b76f75bb0712107932891`. Compared with prior audit baseline `89eb29f`: 5 commits ahead, 0 behind; four changed paths are audit/status Markdown only. No application runtime source or feature test files changed.
+- Latest push workflow #435 (run `53082019872`) checked out exact HEAD `229ca4f` and succeeded. Job `164373759752` completed all steps; frontend Node test runner reports 24 tests, 0 skipped; backend pytest reports 150 passed in 3.26s; compile and frontend syntax passed.
+- Backend and frontend Render services remain Free and not suspended. Latest listed LIVE deploys remain backend `dep-dcovgtnt1lnc73bfnkc0` and frontend `dep-dcovgtnt1lnc73bfnkcg`, both on `5dfd39a` from 2026-12-28. Current documentation commits are not deployed.
+- Render event history for the last 24h shows `39fed50`, `d4b3696`, and `229ca4f` as `commit_ignored` for both services due to `[skip render]`.
+- Fresh web opens for backend `/api/health` and frontend root were inaccessible. Render logs and CPU/memory/request/latency/instance metrics for 2026-12-31 05:42Z–2027-01-01 05:42Z returned empty arrays. This does not prove zero errors, public availability or good performance.
+- Backend live `healthCheckPath` remains blank while `render.yaml` specifies `/api/health`; Blueprint name `aarohi-ai` differs from existing service `Aarohi`. No unsafe sync or service recreation.
+- Status counts: VERIFIED 3 (CI and two Render service/deploy states); PARTIAL 14 (homepage/mobile, public API/health, AI/chat, memory, workspace CRUD, cloud persistence/download, backup/isolation, calculator, news/search, direct webpage reader, GitHub reader, restricted Python, CORS/auth/rate limits/security, performance/errors); NOT TESTED 2 (cross-device restoration, remote cloud Python); FAIL 0.
+- Mocked Turso health and in-memory SQLite persistence tests remain false-positive risks if interpreted as production DB evidence. No authenticated production round-trip or live provider/news/reader check was performed. No new application defect was reproduced.
+- No private workspace data or secrets accessed, no destructive operation, no billing change, no paid API/dependency, and no remote Python execution. Full report: `audits/2027-01-01-rerun-1112.md`.
+
+### Next priorities
+
+1. Obtain public HTTP/health evidence from a functioning independent network.
+2. Reconcile existing Render health-check settings only through a supported update operation.
+3. Verify authenticated Turso CRUD/read-after-write using an authorized disposable workspace.
+4. Verify download, backup import/export and cross-workspace isolation.
+5. Verify live AI/news/page-fetch behaviour separately from mocks/snippets.
+6. Keep remote Python disabled until account-specific zero-cost and overage controls are confirmed.
