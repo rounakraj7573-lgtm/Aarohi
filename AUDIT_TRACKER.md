@@ -1,8 +1,8 @@
 # Aarohi independent audit tracker
 
-Last audit: 2027-01-01 11:12 IST
+Last audit: 2027-01-02 09:16 IST
 Repository: `rounakraj7573-lgtm/Aarohi`, branch `main`
-Current HEAD: `0c3677b12ea43320277a3f955ba75cc34701153c`
+Current HEAD at audit start: `1cb1184f76f0221e25dc2d14aede5d15344d7f6e`
 Backend: `srv-dbj1f23bc2fs73bj179g`
 Frontend: `srv-dbk5bm0u01pc7393jgtg`
 Budget constraint: ₹0 only. No billing change, paid dependency, paid provider call, secret value read/changed, or remote Python execution.
@@ -412,3 +412,16 @@ These are automated regression tests; they do not prove that arbitrary external 
 4. Verify download, backup import/export and cross-workspace isolation.
 5. Verify live AI/news/page-fetch behaviour separately from mocks/snippets.
 6. Keep remote Python disabled until account-specific zero-cost and overage controls are confirmed.
+
+
+## Latest independent audit — 2027-01-02 (09:16 IST)
+
+- Main HEAD at audit start: `1cb1184f76f0221e25dc2d14aede5d15344d7f6e`; exact push workflow #438 succeeded (24 frontend tests, 150 backend tests; compile and frontend syntax passed).
+- Current main is 19 commits ahead of deployed application baseline `5dfd39a`; comparison shows only CI workflow and audit/status markdown changes, no runtime source/test changes.
+- Backend and frontend remain not suspended on Free plans. Latest LIVE deploys remain backend `dep-dcovgtnt1lnc73bfnkc0` and frontend `dep-dcovgtnt1lnc73bfnkcg`, both for `5dfd39a` on 2026-12-28. Newer audit commits were marked `commit_ignored` by Render.
+- Fresh public requests from the current audit environment failed DNS resolution for backend `/api/health` and frontend root (HTTP 000/curl exit 6); public availability is therefore PARTIAL, not declared down.
+- Live backend `healthCheckPath` is empty, while `render.yaml` specifies `/api/health`; Blueprint service name `aarohi-ai` differs from live service name `Aarohi`. No unsafe sync/recreation was attempted.
+- Render error/warning logs returned no entries; CPU, memory, request, latency and instance metrics returned empty arrays. No performance or zero-error inference.
+- Storage tests mock Turso or use an in-memory SQLite compatibility double; no production authenticated cloud round-trip. AI/provider, live news provenance, live page extraction, Android import/export and cross-device restore remain unverified/partial. Remote Python remains disabled.
+- Counts: 3 VERIFIED (CI, backend deployment, frontend deployment), 14 PARTIAL, 2 NOT TESTED, 0 FAIL. Full report: `audits/2027-01-02.md`.
+- No secrets, billing, service settings, paid services/dependencies/APIs, production user data, or remote execution changed.
