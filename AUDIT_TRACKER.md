@@ -430,3 +430,26 @@ These are automated regression tests; they do not prove that arbitrary external 
 - Storage tests mock Turso or use an in-memory SQLite compatibility double; no production authenticated cloud round-trip. AI/provider, live news provenance, live page extraction, Android import/export and cross-device restore remain unverified/partial. Remote Python remains disabled.
 - Counts: 3 VERIFIED (CI, backend deployment, frontend deployment), 14 PARTIAL, 2 NOT TESTED, 0 FAIL. Full report: `audits/2027-01-02.md`.
 - No secrets, billing, service settings, paid services/dependencies/APIs, production user data, or remote execution changed.
+
+
+## Independent automation rerun — 2027-01-02 (11:23 IST)
+
+- Fresh GitHub commit search shows main HEAD 6a31e81c61139e0b69efa6c98f3b73b36c3bf719. Compared with prior audit HEAD 1cb1184f76f0221e25dc2d14aede5d15344d7f6e: 4 commits ahead, 0 behind; changed paths are AUDIT_TRACKER.md, PROJECT_STATUS.md, and audits/2027-01-02.md. All changes are documentation/status only; no application runtime source or feature test files changed.
+- Latest push workflow associated with HEAD 6a31e81 is run #442 (53244178258): SUCCESS. Its single job completed dependency installation, backend compilation, frontend JavaScript syntax, frontend behaviour tests and backend tests. Exact test-count output was not exposed for #442. The preceding exact-HEAD workflow #438 (53096082580) for 1cb1184 passed 24 frontend tests and 150 backend tests, with no failures/skips; no source or test files changed in the four intervening commits.
+- Both Render services are Free and not suspended. Backend latest LIVE deploy dep-dcovgtnt1lnc73bfnkc0 for 5dfd39a (2026-12-28); frontend latest LIVE deploy dep-dcovgtnt1lnc73bfnkcg for 5dfd39a. Render events on 2027-01-02 show commits 8d12ad8, 74233c7, c0f3a93, and 6a31e81 as commit_ignored for both services due to [skip render]. No application redeploy occurred.
+- Backend live healthCheckPath is empty; render.yaml specifies /api/health and names service aarohi-ai, while existing service is Aarohi. No supported safe existing-service settings mutation was available; no Blueprint sync/recreation attempted.
+- Fresh web opens and container urllib probes to backend /api/health and frontend root failed in this audit environment. Container error: DNS Temporary failure in name resolution; web open reported URL inaccessible. This is a probe/network limitation, not proof the services are down; no public HTTP status or health JSON is claimed.
+- Render backend logs show the 2026-12-28 deploy started successfully, Uvicorn bound to 0.0.0.0:10000, internal HEAD / returned 200, and internal GET / returned 200. Frontend logs show static publish completed successfully with empty build command and publish path static. Current error/warning app-log and request-log queries returned empty arrays; CPU, memory, request-count, latency and instance-count metrics returned empty series. These empty results do not establish zero errors or good performance.
+- Source inspection confirms app.py defines bounded in-memory workspace file storage as a temporary fallback, with a comment that contents are lost on restart/redeploy. tests/test_health.py monkeypatches Turso connection checks; tests/test_cloud_persistence.py explicitly uses an in-memory SQLite compatibility double. These tests validate storage logic, not production Turso connectivity or durable production read-after-write.
+- Counts remain VERIFIED 3 (CI workflow, backend Render deployment state, frontend Render deployment state); PARTIAL 14 (homepage/mobile; public backend/API/health; AI providers/chat; memory/history; workspace CRUD/download/persistence; backup export/import/isolation; calculator; web search/news provenance; website/GitHub reader live fetch; restricted Python evaluator; CORS/auth/rate limits; security; errors/performance); NOT TESTED 2 (cross-device restoration; remote cloud Python); FAIL 0. No new runtime defect was reproduced because the four latest commits are documentation-only.
+- Cost/safety: no billing or service setting changes, paid API/dependency/provider calls, secrets read/changed, private workspace data accessed, destructive production operation, or remote Python execution. Free service status is not an unlimited ₹0 guarantee; account-specific overage controls were not inspected.
+
+Full report: audits/2027-01-02-rerun-1123.md.
+
+### Next priorities
+1. Obtain public DNS/HTTP evidence from an independent working network and capture non-secret /api/health JSON.
+2. Reconcile the existing Render health-check setting only through a supported update-existing-service operation; do not recreate the production service.
+3. Verify authenticated Turso CRUD/read-after-write in an explicitly authorized disposable workspace; do not inspect user data.
+4. Verify backup import/export, download and second-device restoration.
+5. Verify live AI provider chat, multi-country article provenance and direct webpage fetch separately from snippet fallback.
+6. Keep remote Python disabled unless account-specific zero-cost entitlement and overage controls are confirmed.
