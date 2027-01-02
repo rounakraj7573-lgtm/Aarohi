@@ -1,3 +1,28 @@
+# Current status snapshot — 2027-01-02 (09:16 IST)
+
+This snapshot supersedes older status rows below where evidence is newer.
+
+| Area | Status | Current evidence |
+|---|---|---|
+| GitHub main / CI | VERIFIED | Main HEAD at audit start `1cb1184f76f0221e25dc2d14aede5d15344d7f6e`; push workflow #438 succeeded. 24 frontend and 150 backend tests passed; compile and JS syntax passed. |
+| Backend Render deployment | VERIFIED | Free service, not suspended; latest LIVE deploy `dep-dcovgtnt1lnc73bfnkc0` remains on `5dfd39a` (2026-12-28). |
+| Frontend Render deployment | VERIFIED | Free static site, not suspended; latest LIVE deploy `dep-dcovgtnt1lnc73bfnkcg` remains on `5dfd39a` (2026-12-28). |
+| Public backend / frontend HTTP | PARTIAL | Fresh curl probes failed DNS resolution (HTTP 000 / exit 6); browser retrieval also inaccessible. |
+| Render health-check configuration | PARTIAL | Actual backend `healthCheckPath` empty; `render.yaml` specifies `/api/health`; Blueprint name differs from existing service. No risky sync/recreation. |
+| Render logs / metrics | PARTIAL | Error/warning log query empty; CPU/memory/request/latency/instance metrics empty. No performance or zero-error conclusion. |
+| Turso / PostgreSQL production connection | PARTIAL | Health tests mock Turso; persistence tests use in-memory SQLite compatibility double. No authenticated production round-trip. |
+| Cloud memory / workspace / cross-device restore | PARTIAL | Source and simulated tests exist; no production CRUD/read-after-write/download or second-device restore. |
+| AI providers / chat | PARTIAL | No authenticated live provider call; secret values not inspected. |
+| Research / worldwide news | PARTIAL | Live publisher provenance, dates and country diversity not verified. |
+| Direct webpage reader | PARTIAL | Security regression tests pass; no live external-page extraction verified. Snippet fallback is not counted as live page content. |
+| Python cloud sandbox | NOT TESTED | Remote execution disabled pending account-specific confirmed $0 allowance and overage settings. |
+| CORS/auth/rate limits/security | PARTIAL | Selected source/unit coverage only; no production abuse/security test. |
+| Error handling / performance | PARTIAL | No useful metrics returned; no load test or latency baseline. |
+
+Evidence: [audits/2027-01-02.md](audits/2027-01-02.md). Detailed historical ledger: [AUDIT_TRACKER.md](AUDIT_TRACKER.md). No secret, billing, service-setting, paid dependency/API, production data or remote execution change.
+
+---
+
 # Current status snapshot — 2027-01-01 (08:54 IST)
 
 This snapshot supersedes older status rows below where evidence is newer.
