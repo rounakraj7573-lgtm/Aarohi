@@ -9,14 +9,19 @@ Budget constraint: ₹0 only. No billing change, paid dependency, paid provider 
 
 ## Latest verification
 
-- GitHub Actions run #399 (`51300123243`) for HEAD `5a25f98`: SUCCESS.
-- Frontend Node behaviour tests: 24 passed, 0 skipped.
-- Backend pytest suite: 150 passed.
+- GitHub Actions push run #438 (`53096082580`) for main HEAD at audit start `1cb1184`: SUCCESS.
+- Frontend Node behaviour tests: 24 passed, 0 failed/skipped.
+- Backend pytest suite: 150 passed in 3.33s.
 - Backend compile and frontend JavaScript syntax checks: passed.
-- Render backend deploy `dep-dclpdhnf3r2c73cf1i50`: LIVE for HEAD `5a25f98`.
-- Render frontend deploy `dep-dclpdhnf3r2c73cf1ieg`: LIVE for HEAD `5a25f98`.
-- Latest backend startup logs: application startup complete, Uvicorn listening on port 10000, internal HEAD / 200, GET / 200.
-- The latest application source file `app.py` was not changed in commit `5a25f98`; that commit adds regression tests only. The latest production-code changes remain the earlier DNS-pinned website-reader implementation and charset correction.
+- Current workflow uses `actions/checkout@v7`, `actions/setup-python@v7`, and Python 3.12.
+- Render backend service remains Free and not suspended; latest LIVE deploy `dep-dcovgtnt1lnc73bfnkc0` is for deployed application revision `5dfd39a` (2026-12-28).
+- Render frontend remains a Free static site and not suspended; latest LIVE deploy `dep-dcovgtnt1lnc73bfnkcg` is for `5dfd39a` (2026-12-28).
+- Render events show later audit/CI commits as `commit_ignored`; current main docs/CI revisions were not deployed as runtime code.
+- Fresh public probes for backend `/api/health` and frontend root failed DNS resolution (HTTP 000/curl exit 6); public health remains PARTIAL.
+- Live Render backend `healthCheckPath` is empty while `render.yaml` specifies `/api/health`; existing service name `Aarohi` differs from Blueprint name `aarohi-ai`.
+- Render warning/error logs and CPU, memory, request, latency and instance metrics returned empty results; no performance or zero-error conclusion.
+- Production Turso connectivity and cross-device persistence are not verified; health tests mock Turso and persistence tests use an in-memory SQLite compatibility double.
+- Latest complete report: [audits/2027-01-02.md](audits/2027-01-02.md). Counts: 3 VERIFIED, 14 PARTIAL, 2 NOT TESTED, 0 FAIL.
 
 ## Feature ledger
 
